@@ -42,7 +42,7 @@ depuis `<frontend>` : `npx ng build`, `npm run lint`, `npx ng test --watch=false
    système), fond et texte sur des jetons qui suivent le thème, aucune couleur en dur ; **accessibilité** (section du
    skill `angular-conventions`) : focus après disparition d'un élément, rôles des messages, mouvement réduit, 44 px au
    toucher, recherche ; **erreurs** affichées une seule fois (`SKIP_ERROR_TOAST`) ; données simulées partagées
-   (`mock-db`). Si Impeccable est installé : `npx impeccable detect <fichiers frontend touchés> --fast`, alertes
+   (`mock-db`). Si Impeccable est installé : `npx --yes impeccable detect <fichiers frontend touchés> --fast`, alertes
    restantes en MINEUR.
 4. **Conformité** à la spec et au plan (rien d'oublié, rien en trop).
 5. **Sécurité** : `@PreAuthorize` sur chaque endpoint, identité issue du JWT (pas d'IDOR), validation des entrées,

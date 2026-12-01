@@ -32,7 +32,7 @@ Ensuite, mets à jour le statut des écrans dans `design.json` : `implémenté` 
 Backend de la feature déjà terminé (l'agent principal te le dit) : travaille directement sur la vraie API, sans données simulées.
 Avant de rendre la main : chaque écran est vérifié en **clair et en sombre** (skill `angular-conventions`, « Thème clair
 et sombre ») et respecte la section « Accessibilité » ; si Impeccable est installé, lance son détecteur sur tes fichiers
-(`npx impeccable detect <fichiers> --fast`) et corrige ce qui est ordinaire. Un changement **critique** (skill `design`,
+(`npx --yes impeccable detect <fichiers> --fast`) et corrige ce qui est ordinaire. Un changement **critique** (skill `design`,
 « Contrôle qualité ») ne se fait pas dans le code : signale-le, il passera par une proposition de design.
 
 ## Données simulées (backend absent ou pas encore prêt)

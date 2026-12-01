@@ -117,7 +117,10 @@ qualité visuelle : typographie, couleurs et contraste, espacements, mouvement, 
   l'humain.
 - **Quand** : par l'agent principal, **avant de présenter** un design (après `designer`) et **avant la revue** des écrans
   codés (après `frontend-dev`) : `/impeccable critique` ou `/impeccable audit` sur la maquette ou l'écran (en mode `mock`
-  pour un écran codé), et `npx impeccable detect <fichiers> --fast` (détecteur sans IA).
+  pour un écran codé), et `npx --yes impeccable detect <fichiers> --fast` (détecteur sans IA ; `--yes` évite la question
+  de téléchargement qui bloquerait ; installé globalement — `npm install -g impeccable` —, `impeccable detect` suffit).
+  Fausse alerte certaine ou exception admise par l'humain : `impeccable hooks ignore-value` pour qu'elle ne revienne
+  pas, et le dire dans le bilan.
 - **Il peut tout toucher, en deux niveaux** :
   - **ordinaire** (contraste, espacements, typographie, états oubliés, textes, mouvement réduit, taille au toucher…) :
     corrigé directement (par `designer` dans la maquette, par `frontend-dev` dans le code), puis listé ;
