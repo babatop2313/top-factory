@@ -26,7 +26,10 @@
       "Bash(git ls-files:*)",
       "Bash(tasklist:*)",
       "Bash(ps:*)",
-      "Bash(jps:*)"
+      "Bash(jps:*)",
+      "Bash(npx --yes impeccable detect:*)",
+      "Bash(npx impeccable detect:*)",
+      "Bash(impeccable detect:*)"
     ],
     "ask": [
       "Bash(git push:*)",

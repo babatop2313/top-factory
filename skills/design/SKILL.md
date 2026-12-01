@@ -135,7 +135,8 @@ qualité visuelle : typographie, couleurs et contraste, espacements, mouvement, 
 - **Bilan présenté à l'humain** : corrigé (ordinaire), proposé (critique, à comparer), écarté (avec la raison : contraire
   à un choix de l'humain, faux positif) ; et, quand un audit a été fait avant **et** après la correction, le **score par
   dimension avant / après** (tableau : accessibilité, performance, thème, adaptation, cohérence…), pour voir ce qui a
-  progressé même quand le total bouge peu. Les alertes restantes du détecteur sont mineures dans la revue, jamais bloquantes.
+  progressé même quand le total bouge peu. Sur une **proposition**, distinguer les alertes **propres à la proposition**
+  (à corriger) de celles **héritées de la version validée** qu'elle reprend (laissées, mentionnées à part). Les alertes restantes du détecteur sont mineures dans la revue, jamais bloquantes.
 
 ## Design en début de projet
 `/design-project` prépare tout ou partie du design avant les features : design system, liste d'écrans prévus (registre
