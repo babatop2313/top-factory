@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.8.1 — Point d'arrêt design dans /fix-bug, processus arrêtés, scores détaillés
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- **`/fix-bug` : point d'arrêt design** — une correction qui change un choix de design déjà fait (bibliothèque, design
+  ou jetons validés, palette d'un thème, structure d'un écran, mode de thème) passe d'abord par une proposition à
+  comparer dans l'onglet Design ; le code n'applique que la version choisie. (Constaté sur Bibliothèque : la palette
+  sombre avait été ajoutée au design system validé sans proposition.)
+- **Processus en arrière-plan** : tout serveur lancé par un agent (`ng serve`, `spring-boot:run`, navigateur de capture…)
+  est arrêté avant de rendre la main, port vérifié libre (règle commune et agents). (Constaté : un `ng serve` resté
+  actif sur le port 4300.)
+- **Contrôle qualité** : quand un audit Impeccable est fait avant et après, le bilan donne le score par dimension avant
+  / après, pour voir ce qui a progressé même quand le total bouge peu.
+
 ## v4.8.0 — Qualité du frontend : Impeccable, thème clair et sombre
 Mettre à jour le plugin. Recommandé : installer Impeccable (`/plugin marketplace add pbakaus/impeccable`, puis
 `/plugin install impeccable@impeccable`). Dans un frontend existant : `/top-factory:fix-bug` pour appliquer les règles de

@@ -101,6 +101,12 @@
 6. Verdict présenté à l'humain, qui décide (corrections ou validation) **avant tout commit**.
 7. Commit au format Conventional Commits : `feat(<module>): <description>`.
 
+## Processus en arrière-plan
+- Tout processus lancé pendant une tâche (`ng serve`, `spring-boot:run`, navigateur de capture, conteneur de test…) est
+  **arrêté avant de rendre la main** par celui qui l'a lancé ; le port est vérifié libre. Si l'arrêt est impossible
+  (permission refusée), le dire à l'humain avec le port et la commande pour l'arrêter.
+- Pour une vérification ponctuelle, préférer un port explicite et noté (par exemple 4300) plutôt que le port de l'humain (4200).
+
 ## Commit sûr
 - Les fichiers s'ajoutent **un par un** (`git add -- <chemin>`) : jamais `git add -A`, `git add .`, `git add -u` ni
   `git commit -a` (hook). Avant le commit, montrer à l'humain `git status --short` et la liste des fichiers indexés.

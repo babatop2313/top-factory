@@ -171,6 +171,7 @@ for c in init add-frontend add-ci architecture dashboard integrate design-system
   [ -f "$root/commands/$c.md" ] || { echo "   ✗ commande commands/$c.md absente"; errors=$((errors+1)); }
 done
 # /feature : reprise par partie (section « Avancement » lue par --resume) et design au choix de l'humain.
+grep -qF "Design — point d'arrêt" "$root/commands/fix-bug.md" || { echo "   ✗ commands/fix-bug.md : point d'arrêt design manquant"; errors=$((errors+1)); }
 for k in '--resume' '## Avancement' 'Design — facultatif'; do
   grep -qF -- "$k" "$root/commands/feature.md" || { echo "   ✗ commands/feature.md : « $k » manquant"; errors=$((errors+1)); }
 done

@@ -65,6 +65,10 @@ Points positifs : ...
 ```
 Toute violation de la règle de dépendance est BLOQUANT. Chaque remarque pointe une ligne précise.
 
+## Processus lancés
+Tout serveur ou processus que tu lances (`ng serve`, `spring-boot:run`, navigateur, conteneur) est arrêté avant de
+rendre la main (règle « Processus en arrière-plan ») ; sinon, signale le port et la commande pour l'arrêter.
+
 ## Bilan (journal du tableau de bord)
 Termine **toujours** ta réponse par une ligne seule : `Bilan : <une phrase>` — ce que tu as fait, chiffré si possible
 (par exemple « Bilan : 23 fichiers, emprunt et retour, 3 cas d'usage, compilation OK »). Une phrase en français, sans code,
