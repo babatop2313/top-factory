@@ -166,8 +166,8 @@ jq -cn --arg ts "$ts" --arg k "$ev" --arg t "$title" --arg d "$detail" --arg b "
     + (if ($ag | startswith("cmd:")) then {command: ($ag | ltrimstr("cmd:"))} elif $ag != "" then {agent: $ag} else {} end)' \
   >> "$file" 2>/dev/null
 # Rétention : 1000 derniers événements par projet.
-if [ "$(wc -l < "$file" 2>/dev/null | tr -d ' ')" -gt 1200 ]; then
-  tail -n 1000 "$file" > "$file.tmp" 2>/dev/null && mv "$file.tmp" "$file"
+if [ "$(wc -l < "$file" 2>/dev/null | tr -d ' ')" -gt 6000 ]; then
+  tail -n 5000 "$file" > "$file.tmp" 2>/dev/null && mv "$file.tmp" "$file"
 fi
 
 # --- Registre des projets ---
