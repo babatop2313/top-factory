@@ -638,8 +638,39 @@ ok '[ "$(DJ | jq -r --arg n "$(basename "$T")" "[.projects[] | select(.name == \
 rm -rf "$T/docs/design"
 rm -rf "$T/docs/architecture" "$T/docs/api" "$TOP_FACTORY_HOME/vendor"
 mv "$T/stack.bak" "$T/.claude/stack.json"; rm -rf "$T/.design-sync"
+# v4.9 : backlog importé (docs/backlog/backlog.json), textes tronqués, champs inconnus ignorés, contenu échappé.
+mkdir -p "$T/docs/backlog"
+printf '%s' '{"version":1,"title":"Backlog <b>","source":{"file":"b.xlsx","format":"xlsx","sha256":"abc"},"modules":[{"id":"prets","name":"Prêts"}],"stories":[{"id":"US-03","module":"prets","title":"Emprunter</script><script>alert(1)","criteria":"5 prêts max\ndurée 21 jours","priority":"haute","estimate":5,"slug":"us-03-emprunter","owner":"jean.dupont@example.com"},{"title":"sans id"}]}' > "$T/docs/backlog/backlog.json"
+bash "$H/dashboard.sh"
+BL() { DJ | jq -c --arg n "$(basename "$T")" "[.projects[] | select(.name == \$n)][0].backlog"; }
+ok '[ "$(BL | jq -r ".stories | length")" = 1 ] && [ "$(BL | jq -r ".stories[0].criteria | length")" = 2 ] && [ "$(BL | jq -r ".stories[0].estimate")" = 5 ]' "backlog : stories lues (critères en liste, estimation en texte, story sans identifiant ignorée)"
+ok '! DJ | grep -q "jean.dupont" && ! DJ | grep -q "<script>alert"' "backlog : champs hors format non repris, contenu échappé dans la page"
+ok 'grep -q "function viewStory" "$D" && grep -q "feature --story" "$D"' "backlog : page d'une story avec sa commande /feature --story"
+printf 'pas du json' > "$T/docs/backlog/backlog.json"
+bash "$H/dashboard.sh" 2> "$T/err"; rc=$?
+ok '[ "$rc" = 0 ] && [ "$(BL)" = null ]' "backlog illisible : page générée quand même, sans backlog"
+rm -rf "$T/docs/backlog"
+# Lecteur de backlog (Node seul, sans dépendance) : Excel, CSV Windows-1252, Word.
+if command -v node >/dev/null 2>&1; then
+  RB="$kit/skills/backlog/scripts/read-backlog.mjs"; FX="$kit/tools/fixtures/backlog"
+  o=$(node "$RB" "$FX/backlog.xlsx" 2>&1); x=$(printf '%s\n' "$o" | sed -n 's/^Extraction complète : //p' | tr -d '\r')
+  ok '[ -f "$x" ] && [ "$(jq -r ".sheets[0].rows[3][0] + \"|\" + .sheets[0].rows[3][6]" "$x")" = "US-01|- résultats paginés
+- recherche sans accents" ] && printf "%s" "$o" | grep -q "ligne 3 : ID | Module"' "lecteur : Excel (en-tête en ligne 3, texte multiligne)"
+  o=$(node "$RB" "$FX/backlog.csv" 2>&1); x=$(printf '%s\n' "$o" | sed -n 's/^Extraction complète : //p' | tr -d '\r')
+  ok '[ "$(jq -r ".separator + \"|\" + .sheets[0].rows[0][3] + \"|\" + .sheets[0].rows[2][2]" "$x")" = ";|Priorité|Rendre; prolonger" ]' "lecteur : CSV Windows-1252 au point-virgule, champ entre guillemets"
+  o=$(node "$RB" "$FX/backlog.docx" 2>&1); x=$(printf '%s\n' "$o" | sed -n 's/^Extraction complète : //p' | tr -d '\r')
+  ok 'grep -q "^## US-01 Rechercher un livre" "$x" && grep -q "^- résultats paginés" "$x" && grep -q "^| US-03 | Emprunter un livre | Haute |" "$x" && grep -qF "par titre | auteur." "$x"' "lecteur : Word (titres, puces, tableau)"
+  node "$RB" "$FX/absent.pdf" >/dev/null 2>&1; r1=$?; printf 'x' > "$T/vieux.xls"; node "$RB" "$T/vieux.xls" >/dev/null 2>&1; r2=$?; rm -f "$T/vieux.xls"
+  ok '[ "$r1" = 66 ] && [ "$r2" = 65 ]' "lecteur : fichier absent et ancien format refusés avec un code explicite"
+else
+  echo "  (lecteur de backlog non testé : Node absent)"
+fi
 out=$(printf '%s' '{"prompt":"/top-factory:feature Catalogue --front avec mot de passe secret"}' | bash "$H/events.sh" prompt)
 ok '[ "$(evlast .command)" = feature ] && [ "$(evlast .detail)" = "périmètre : frontend" ] && ! tail -n 1 "$TOP_FACTORY_HOME"/events/*.jsonl | grep -q secret' "commande de la factory reconnue (nom et périmètre seulement, jamais le texte)"
+printf '%s' '{"prompt":"/top-factory:feature --story US-03 --back Emprunter, mot de passe secret"}' | bash "$H/events.sh" prompt
+ok '[ "$(evlast .detail)" = "story US-03 — périmètre : backend" ] && ! tail -n 1 "$TOP_FACTORY_HOME"/events/*.jsonl | grep -q secret' "/feature --story : identifiant de la story seulement"
+printf '%s' '{"prompt":"/backlog C:\\Users\\moi\\backlog.xlsx"}' | bash "$H/events.sh" prompt
+ok '[ "$(evlast .command)" = backlog ] && ! tail -n 1 "$TOP_FACTORY_HOME"/events/*.jsonl | grep -q Users' "/backlog reconnu, chemin du fichier jamais enregistré"
 mv "$T/.claude/factory.json" "$T/fj2"; c=$(cat "$TOP_FACTORY_HOME"/events/*.jsonl | wc -l)
 printf '%s' '{"source":"startup"}' | bash "$H/events.sh" session_start
 ok '[ "$(cat "$TOP_FACTORY_HOME"/events/*.jsonl | wc -l)" = "$c" ]' "projet sans factory : rien d'enregistré"

@@ -69,12 +69,12 @@ Pour en ajouter une (clean, monolithe modulaire…) : voir « Ajouter une archit
 | `.claude-plugin/plugin.json` | Manifeste du plugin `top-factory` (nom, **version**) |
 | `.claude-plugin/marketplace.json` | Marketplace `top` : ce dépôt distribue le plugin |
 | `agents/` | 6 sous-agents génériques |
-| `commands/` | `/init` (mode plugin), `/init-architecture`, `/update-architecture-test`, `/feature`, `/dashboard`, `/add-frontend`, `/add-integration`, `/add-mcp-server`, `/add-ci`, `/architecture`, `/integrate`, `/design-project`, `/design-system`, `/design-screen`, `/design-improve`, `/design-link`, `/fix-bug`, `/review-mr` |
+| `commands/` | `/init` (mode plugin), `/init-architecture`, `/update-architecture-test`, `/feature`, `/dashboard`, `/add-frontend`, `/add-integration`, `/add-mcp-server`, `/add-ci`, `/architecture`, `/backlog`, `/integrate`, `/design-project`, `/design-system`, `/design-screen`, `/design-improve`, `/design-link`, `/fix-bug`, `/review-mr` |
 | `skills/architecture/` | Aiguilleur + `references/couche`, `references/hexagonal`, `references/_template` |
 | `skills/conventions/` | Socle non négociable, profil `top`, options (mapping, lombok, errors, ids ; front-ui, front-forms) |
 | `skills/integrations/` | Une référence par technologie (postgresql, redis, mail, stockage-objet, rabbitmq, kafka) + vocabulaire des rôles |
 | `skills/angular-conventions/` | Socle frontend (structure, dépendances, authentification, erreurs, tests) + `rules.conf` |
-| `skills/` (autres) | `rest-api-design` |
+| `skills/` (autres) | `rest-api-design`, `backlog` (import du backlog, lecteur `scripts/read-backlog.mjs` sans dépendance) |
 | `hooks/hooks.json`, `hooks/scripts/` | Déclaration des hooks et scripts : `session-start`, `guard-architecture`, `guard-frontend`, `guard-files`, `events`, `dashboard`, `guard-bash`, `guard-mcp-sql`, `post-edit-check`, `post-bash-check` |
 | `rules/factory.md` | Règles communes de la factory |
 | `templates/` | Fichiers créés dans chaque projet : `factory.json`, `stack.json`, `settings.json` (permissions) |
@@ -98,6 +98,7 @@ réécrit à chaque mise à jour — les réglages personnels vont dans `.claude
 | bash | fourni (3.2 suffit) | fourni | **Git for Windows** (fournit Git Bash) |
 | jq | `brew install jq` (déjà présent depuis macOS 15) | `sudo apt install jq` / `sudo dnf install jq` | `winget install jqlang.jq` |
 | git | ✔ | ✔ | ✔ |
+| Node (pour `/backlog` et le frontend) | `brew install node` | `sudo apt install nodejs` | `winget install OpenJS.NodeJS.LTS` |
 
 Les hooks sont des scripts bash lancés par `bash …` : ils n'ont pas besoin du droit d'exécution, et fonctionnent
 même après une copie depuis Windows. Sans jq, les hooks de protection **bloquent** par sécurité et `session-start`
@@ -244,6 +245,18 @@ Chaque projet initialisé est suivi automatiquement, sans rien à lancer : les h
   du système et, en option, sur le téléphone avec **ntfy** (`/top-factory:dashboard notifications`). Jamais de code
   ni de texte de Claude.
 - Réglages : `~/.top-factory/config.json` (créé au premier événement) ; dossier personnalisable avec `TOP_FACTORY_HOME`.
+
+## Backlog
+- **`/backlog <fichier>`** : importe ton backlog — Excel (`.xlsx`), CSV, Word (`.docx`), Markdown ou PDF. Claude détecte
+  les modules (ou epics) et les user stories, te montre la correspondance des colonnes et ce qui est ambigu, puis écrit
+  `docs/backlog/backlog.json` après ton accord (à commiter sur `chore/backlog` pour le partager).
+- **Une story = une feature** : `/feature --story US-12` lit la story (critères d'acceptation, module, priorité,
+  dépendances) et la transmet à la rédactrice de specs ; branche `feature/<slug de la story>`.
+- **Tableau de bord**, onglet **Backlog** : stories par module avec leur état réel (lu sur les features), et pour chaque
+  story sa commande prête à copier.
+- **Mise à jour** : relance `/backlog` avec la nouvelle version du fichier ; Claude te montre les différences (nouvelles,
+  modifiées, retirées) avant d'écrire. Le lecteur (`node`, aucune dépendance) ne lit que le fichier indiqué ; `.xls` et
+  `.doc` sont à réenregistrer en `.xlsx` / `.docx`.
 
 ## Design et frontend autonome
 - **Design, à ton choix** : à chaque feature, la factory regarde ce qui existe (écrans déjà codés, designs validés, outil

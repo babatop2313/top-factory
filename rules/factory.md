@@ -132,6 +132,8 @@
 | `/init-architecture <module>` | Une fois au démarrage : ArchUnit, squelette du premier module |
 | `/update-architecture-test` | Après une mise à jour du kit : recopie `ArchitectureTest` depuis la référence active |
 | `/feature <besoin>` | Point de départ vérifié → spec → plan (et ordre du code) → design au choix → code, tests, revue par partie |
+| `/feature --story <id> [--back \| --front]` | Démarre la feature d'une user story du backlog (`docs/backlog/backlog.json`) |
+| `/backlog [fichier]` | Importe ou met à jour le backlog (Excel, CSV, Word, Markdown, PDF) ; sans fichier, fait le point |
 | `/feature --resume <slug> [--back \| --front]` | Reprend la partie restante d'une feature (spec, plan et contrat réutilisés) |
 | `/architecture [modification]` | Schéma d'architecture global (Mermaid) proposé par l'architecte, mis à jour après chaque intégration, visible dans le tableau de bord |
 | `/dashboard [prune\|notifications]` | Ouvre le tableau de bord de tous les projets ; réglages des notifications |

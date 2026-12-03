@@ -1,6 +1,6 @@
 ---
-description: Orchestre la factory de bout en bout pour une nouvelle fonctionnalité (spec → plan et contrat d'API → design au choix → code, tests et revue par partie ou ensemble), en backend, en frontend ou les deux ; --resume reprend la partie restante
-argument-hint: <description de la fonctionnalité> [--back | --front]  ·  --resume <slug> [--back | --front]
+description: Orchestre la factory de bout en bout pour une nouvelle fonctionnalité (spec → plan et contrat d'API → design au choix → code, tests et revue par partie ou ensemble), en backend, en frontend ou les deux ; --story part d'une user story du backlog ; --resume reprend la partie restante
+argument-hint: <description de la fonctionnalité> [--back | --front]  ·  --story <id> [--back | --front] [précisions]  ·  --resume <slug> [--back | --front]
 ---
 
 Fonctionnalité demandée : $ARGUMENTS
@@ -18,6 +18,12 @@ début de la session) et le chemin de la référence d'architecture active : un 
      équipe frontend qui avance sans le backend) ou, par défaut, les deux. Sans option et si la feature a une interface,
      demande-moi le périmètre. Une spec ou un contrat déjà écrits par l'autre équipe se **réutilisent** (étapes 2 et 3 :
      relis-les et demande-moi s'ils sont toujours valables au lieu de les réécrire).
+   - **Story du backlog** (`--story <id>`) : lis la story dans `docs/backlog/backlog.json` (skill `backlog`, « Lien avec
+     `/feature` ») et annonce-la-moi : titre, module, priorité, critères d'acceptation, dépendances. Absente du
+     registre : arrête-toi et propose `/backlog`. Story `retirée` ou `livrée`, ou dépendance pas encore terminée (sa
+     feature n'est pas commitée) : dis-le et **⏸ ARRÊTE-TOI** jusqu'à ma confirmation. Le **slug** est celui de la story
+     (champ `slug`) ; le périmètre par défaut est son champ `scope` (suggestion : confirme-le avec moi s'il n'est pas
+     donné par `--back` / `--front`). Le texte qui suit l'identifiant complète la story, il ne la remplace pas.
    - **Reprise** (`--resume <slug>`) : une partie de la feature est déjà faite. Lis `docs/specs/<slug>.md`,
      `docs/specs/<slug>-plan.md` (section **« Avancement »**), `docs/api/<slug>.md` et le design (`docs/design/design.json`).
      S'ils sont absents, arrête-toi. Annonce-moi ce qui est fait et ce qui reste (la partie indiquée par `--back` /
@@ -39,6 +45,11 @@ début de la session) et le chemin de la référence d'architecture active : un 
    `feature/<slug>-front` (ou `-back`) depuis `baseBranch` à jour. Si elle **n'est pas encore fusionnée**, dis-le et
    **⏸ ARRÊTE-TOI** : je choisis entre continuer sur `feature/<slug>` ou attendre la fusion.
 2. **Spec** → agent `spec-writer`, qui écrit `docs/specs/<slug>.md`.
+   Avec `--story` : transmets la story complète (titre, « En tant que / je veux / afin de », description, critères
+   d'acceptation, module, dépendances) et mes précisions ; la spec commence par
+   `> Story : <id> — <titre> (backlog, module <module>)`, et ses critères d'acceptation reprennent ceux de la story
+   (complétés, jamais contredits : un désaccord devient une question ouverte). `/feature` n'écrit pas dans
+   `docs/backlog/backlog.json` : l'état de la story se lit sur la feature elle-même.
    Présente-moi le chemin de la spec et les questions ouvertes, puis **⏸ ARRÊTE-TOI et ATTENDS** mes réponses et ma validation.
    Reporte mes réponses dans la spec (section « Décisions ») avant de continuer.
 3. **Plan, contrat d'API et ordre du code** → agent `architect` avec le chemin de la spec. Il rend le plan et, si la
