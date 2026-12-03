@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.8.4 — Toutes les features d'un projet
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- **Toutes les features du projet** en tête de la page d'un projet : une carte par feature (état, parties backend et
+  frontend, avancement, branche, dernière activité), y compris celles connues seulement par leur plan
+  (`docs/specs/<slug>-plan.md`) quand le journal ne remonte plus jusqu'à elles ; la carte affichée est surlignée. La
+  liste des projets indique le nombre de features et celle en cours.
+- **Agent interrompu** : un agent « au travail » depuis plus de 3 h sans fin enregistrée n'est plus compté comme actif
+  (« interrompu » dans « Qui a fait quoi »).
+
 ## v4.8.3 — Historique des features dans le tableau de bord
 Mettre à jour le plugin ; rien à faire dans les projets.
 
@@ -7,10 +17,11 @@ Mettre à jour le plugin ; rien à faire dans les projets.
   activité de **cette** feature, au lieu de toujours afficher la feature en cours. Bandeau « Historique de la feature »
   avec son état (terminée, en pause, en attente de ta réponse) et un lien pour revenir à la feature en cours ; le
   panneau de réponse ne s'affiche que pour la feature en cours.
-- **Historique des features** (colonne de droite) : toutes les branches suivies, cliquables, avec leur état et leur
-  dernière activité ; les cartes de la vue d'ensemble mènent à leur feature.
+- **Historique des features** : toutes les branches suivies, cliquables, avec leur état et leur dernière activité
+  (déplacé en tête de page en v4.8.4) ; les cartes de la vue d'ensemble mènent à leur feature.
 - **Journal plus long** : le tableau de bord lit les 2 500 derniers événements par projet (300 avant) et le journal en
   garde jusqu'à 6 000 (1 200 avant), pour que les features passées ne disparaissent plus.
+
 ## v4.8.2 — Détecteur Impeccable sans blocage
 Mettre à jour le plugin, puis relancer `/top-factory:init` dans les projets (permissions mises à jour). Conseillé :
 `npm install -g impeccable`.
