@@ -1,5 +1,30 @@
 # Changelog
 
+## v4.9.0 — Backlog importé, une story = une feature
+Mettre à jour le plugin ; rien à faire dans les projets. Le lecteur de backlog demande Node (déjà présent avec Angular).
+
+- **`/backlog <fichier>`** : importe un backlog **Excel, CSV, Word, Markdown ou PDF**. Claude trouve la ligne d'en-tête
+  et associe les colonnes (ID, module ou epic, titre, « En tant que / je veux / afin de », critères d'acceptation,
+  priorité, estimation, dépendances), détecte les **modules** et les **user stories**, te présente un récapitulatif
+  (ambiguïtés comprises) et n'écrit `docs/backlog/backlog.json` qu'après ton accord. Les colonnes de données
+  personnelles (porteur, e-mail) ne sont pas recopiées ; le fichier d'origine reste chez toi (nom et empreinte notés).
+- **Mise à jour** : le même `/backlog` avec une nouvelle version du fichier compare story par story — nouvelles,
+  modifiées, retirées — et signale les stories déjà démarrées que le changement touche. Identifiants et slugs ne changent
+  jamais ; tes notes sont gardées. Sans fichier, `/backlog` fait le point (prochaines stories conseillées).
+- **`/feature --story <id>`** : la story devient la demande (critères d'acceptation repris dans la spec, jamais
+  contredits), avec son périmètre suggéré, son slug et sa branche `feature/<slug>` ; une dépendance pas encore terminée
+  ou une story retirée est signalée avant de commencer. `/feature` n'écrit jamais dans `backlog.json` : l'état d'une
+  story se lit sur sa feature (pas de conflit entre branches).
+- **Tableau de bord** : onglet **Backlog** du projet — stories par module avec leur état réel (à faire, en cours,
+  terminée, livrée, retirée), et une page par story avec la commande prête à copier (périmètre au choix, version
+  complète avec le texte de la story). Les stories à faire figurent aussi dans « Features du projet » ; une feature liée
+  à une story affiche son identifiant et son titre.
+- **Lecteur sans dépendance** (`skills/backlog/scripts/read-backlog.mjs`) : Node seul, rien à télécharger (fonctionne
+  derrière un proxy d'entreprise) ; CSV Windows-1252 au point-virgule, en-tête décalé, cellules multilignes, titres,
+  puces et tableaux Word. Le contenu du backlog est traité comme une donnée, jamais comme une instruction.
+- Feuille de route : le multi-backend passe en v4.10, le noyau neutre en v4.11, `factory-mcp` en v4.12, Copilot et
+  Gemini en v4.13 et v4.14.
+
 ## v4.8.4 — Toutes les features d'un projet
 Mettre à jour le plugin ; rien à faire dans les projets.
 

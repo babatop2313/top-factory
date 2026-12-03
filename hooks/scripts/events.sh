@@ -67,11 +67,14 @@ case "$kind" in
   prompt)
     # Le texte de la demande n'est jamais enregistré : seulement le nom d'une commande de la factory, s'il y en a une.
     ev="prompt"; title="Nouvelle demande"
-    c=$(j .prompt | head -n 1 | sed -nE 's#^[[:space:]]*/(top-factory:)?(feature|fix-bug|integrate|design-system|design-screen|design-improve|design-link|design-project|review-mr|add-frontend|add-integration|init|init-architecture)([[:space:]].*)?$#\2#p')
+    c=$(j .prompt | head -n 1 | sed -nE 's#^[[:space:]]*/(top-factory:)?(feature|fix-bug|integrate|design-system|design-screen|design-improve|design-link|design-project|review-mr|add-frontend|add-integration|add-ci|architecture|backlog|init|init-architecture)([[:space:]].*)?$#\2#p')
     if [ -n "$c" ]; then
       a="cmd:$c"; title="Commande /$c lancée"
       case "$(j .prompt | head -n 1)" in *--front*) detail="périmètre : frontend" ;; *--back*) detail="périmètre : backend" ;; esac
       case "$(j .prompt | head -n 1)" in *--resume*) detail="reprise${detail:+ — $detail}" ;; esac
+      # Identifiant de la story seulement (lettres, chiffres, . _ -), jamais le reste du texte.
+      st=$(j .prompt | head -n 1 | sed -nE 's#.*--story[[:space:]]+([A-Za-z0-9._-]{1,40}).*#\1#p')
+      [ -n "$st" ] && detail="story $st${detail:+ — $detail}"
     fi ;;
   agent_start)
     aid="$(j .agent_id)"; a="$(agent_of)"; ev="agent_start"; if [ -n "$a" ]; then title="Agent $a au travail"; else title="Un agent se met au travail"; fi

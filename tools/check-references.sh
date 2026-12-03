@@ -167,12 +167,20 @@ for c in $(jq -r '.. | .command? // empty' "$hj" | sed -nE 's#.*\$\{CLAUDE_PLUGI
   [ -f "$root/$c" ] || { echo "   ✗ hooks.json : script introuvable $c"; errors=$((errors+1)); }
 done
 jq -e 'has("hooks") | not' "$root/templates/settings.json" >/dev/null || { echo "   ✗ templates/settings.json ne doit pas contenir de hooks (ils sont dans hooks/hooks.json)"; errors=$((errors+1)); }
-for c in init add-frontend add-ci architecture dashboard integrate design-system design-screen design-improve design-link design-project; do
+for c in init add-frontend add-ci architecture backlog dashboard integrate design-system design-screen design-improve design-link design-project; do
   [ -f "$root/commands/$c.md" ] || { echo "   ✗ commande commands/$c.md absente"; errors=$((errors+1)); }
 done
 # /feature : reprise par partie (section « Avancement » lue par --resume) et design au choix de l'humain.
 grep -qF "Design — point d'arrêt" "$root/commands/fix-bug.md" || { echo "   ✗ commands/fix-bug.md : point d'arrêt design manquant"; errors=$((errors+1)); }
-for k in '--resume' '## Avancement' 'Design — facultatif'; do
+# Backlog : skill, lecteur sans dépendance (Node seul) et lien story → feature.
+for f in skills/backlog/SKILL.md skills/backlog/scripts/read-backlog.mjs; do
+  [ -f "$root/$f" ] || { echo "   ✗ $f absent"; errors=$((errors+1)); }
+done
+if grep -qE "^import .* from '[^n][^o]" "$root/skills/backlog/scripts/read-backlog.mjs" 2>/dev/null \
+   || grep -qE "require\(|from '(exceljs|xlsx|mammoth|pdf)" "$root/skills/backlog/scripts/read-backlog.mjs" 2>/dev/null; then
+  echo "   ✗ read-backlog.mjs : seuls les modules node: sont permis (aucune dépendance npm)"; errors=$((errors+1))
+fi
+for k in '--resume' '## Avancement' 'Design — facultatif' '--story'; do
   grep -qF -- "$k" "$root/commands/feature.md" || { echo "   ✗ commands/feature.md : « $k » manquant"; errors=$((errors+1)); }
 done
 # Règles du frontend : format « segment :: regex :: message », au moins une règle.

@@ -160,6 +160,21 @@ for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
       esac
     fi
   fi
+  # Backlog : docs/backlog/backlog.json (/backlog) — modules et stories, textes tronqués, 1 000 stories au plus.
+  echo 'null' > "$work/backlog.json"
+  if [ -f "$p/docs/backlog/backlog.json" ]; then
+    jq -c 'def s($n): if type == "string" then .[0:$n] elif type == "number" then tostring else "" end;
+      def l($n; $m): (. // []) | (if type == "string" then split("\n") elif type == "array" then . else [] end) | [.[] | s($m) | select(length > 0)][0:$n];
+      { title: (.title | s(200)),
+        source: ((.source // {}) | {file: (.file | s(200)), format: (.format | s(20)), imported: (.imported | s(30)), updated: (.updated | s(30))}),
+        modules: [(.modules // [])[] | objects | {id: (.id | s(80)), name: (.name | s(200)), description: (.description | s(1000))}][0:200],
+        stories: [(.stories // [])[] | objects | {id: (.id | s(40)), module: (.module | s(80)), title: (.title | s(300)),
+          asA: (.asA | s(300)), iWant: (.iWant | s(600)), soThat: (.soThat | s(600)), description: (.description | s(3000)),
+          criteria: (.criteria | l(40; 500)), priority: (.priority | s(40)), estimate: (.estimate | s(20)),
+          dependsOn: (.dependsOn | l(20; 40)), scope: (.scope | s(10)), status: (.status | s(20)), slug: (.slug | s(80)),
+          sourceRef: (.sourceRef | s(120)), notes: (.notes | s(1000))} | select(.id != "")][0:1000] }' \
+      "$p/docs/backlog/backlog.json" > "$work/backlog.json" 2>/dev/null || echo 'null' > "$work/backlog.json"
+  fi
   # Outil de design du projet (.claude/stack.json, bloc « design ») ; à défaut, projet Claude Design épinglé par
   # /design-sync (.design-sync/config.json, lu seulement pour en tirer un lien https).
   echo '{}' > "$work/dtool.json"
@@ -173,10 +188,10 @@ for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
   fi
   jq -s '.' "$work/docs.jsonl" > "$work/docs.json" 2>>"$log" || echo '[]' > "$work/docs.json"
   jq -cn --arg id "$id" --slurpfile r "$reg" --slurpfile ev "$work/ev.json" --slurpfile specs "$work/specs.json" \
-        --slurpfile docs "$work/docs.json" --slurpfile design "$work/design.json" --slurpfile dtool "$work/dtool.json" \
+        --slurpfile docs "$work/docs.json" --slurpfile design "$work/design.json" --slurpfile dtool "$work/dtool.json" --slurpfile backlog "$work/backlog.json" \
         --argjson exists "$exists" --arg br "$br" --arg last "$last" \
     '$r[0][$id] + {id: $id, exists: $exists, branch: $br, lastCommit: $last,
-                   specs: $specs[0], docs: $docs[0], design: $design[0], designTool: $dtool[0], events: $ev[0]}' >> "$work/projects.jsonl" 2>>"$log" \
+                   specs: $specs[0], docs: $docs[0], design: $design[0], designTool: $dtool[0], backlog: $backlog[0], events: $ev[0]}' >> "$work/projects.jsonl" 2>>"$log" \
     || echo "$(date -u +%FT%TZ) projet $id ignoré (données illisibles)" >> "$log"
 done
 jq -s '.' "$work/projects.jsonl" > "$work/projects.json"
@@ -301,6 +316,15 @@ cat <<'TF_HTML_END'
   .feature-mini:hover { border-color: var(--accent); }
   .list li.sel { background: var(--accent-soft); }
   .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .story-mini { padding: 14px 16px; display: grid; gap: 8px; text-decoration: none; }
+  .story-mini:hover { border-color: var(--accent); }
+  .story-mini .sid, .sid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--text-3); }
+  .cmd-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+  .cmd-box code { font-size: 14px; flex: 1 1 260px; overflow-wrap: anywhere; }
+  .cmd-full { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+  .mod-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+  .mod-chips a { text-decoration: none; }
+  .story-pane { padding: 16px 18px; } .story-pane p { margin: 0 0 10px; } .story-pane h3 { font-size: 14px; margin: 16px 0 6px; } .story-pane ul { margin: 0; padding-left: 20px; }
   .feature-mini.is-sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .row { display: flex; align-items: center; gap: 10px; } .row.between { justify-content: space-between; }
   .bar { height: 6px; border-radius: 99px; background: var(--slate-soft); overflow: hidden; }
@@ -1015,6 +1039,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const id = encodeURIComponent(p.id);
     return `<nav class="seg no-print"><a href="#/projet/${id}" class="${on === 'suivi' ? 'on' : ''}">${icon('workflow', 'sm')} Suivi</a>` +
       `<a href="#/projet/${id}/architecture" class="${on === 'architecture' ? 'on' : ''}">${icon('layers', 'sm')} Architecture${archDoc(p) && /statut\s*:\s*propos/i.test(archDoc(p).content.slice(0, 300)) ? ' <span class="count alert" style="margin:0">!</span>' : ''}</a>` +
+      `<a href="#/projet/${id}/backlog" class="${on === 'backlog' ? 'on' : ''}">${icon('list-checks', 'sm')} Backlog${p.backlog && (p.backlog.stories || []).length ? ` <span class="count" style="margin:0">${backlogCounts(p).todo}</span>` : ''}</a>` +
       `<a href="#/projet/${id}/design" class="${on === 'design' ? 'on' : ''}">${icon('palette', 'sm')} Design${p.design && (p.design.screens.some(x => x.status === 'proposé' || x.proposal) || (p.design.designSystem || {}).proposal) ? ' <span class="count alert" style="margin:0">!</span>' : ''}</a></nav>`;
   }
   function viewDesign(id) {
@@ -1171,7 +1196,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const fromDocs = (p.docs || []).map((d, k) => ({ d, k })).filter(({ d }) => /^docs\/specs\/.+-plan\.md$/i.test(d.rel))
       .map(({ d, k }) => ({ slug: d.name.replace(/-plan\.md$/i, '').toLowerCase(), d, k }))
       .filter(x => !seen.has(x.slug))
-      .map(x => ({ docOnly: true, name: x.slug.replace(/[-_]/g, ' '), docIndex: x.k, prog: progressOf(x.d), lastTs: x.d.mtime ? new Date(x.d.mtime * 1000).toISOString() : '' }));
+      .map(x => ({ docOnly: true, name: (st => st ? `${st.id} · ${st.title}` : x.slug.replace(/[-_]/g, ' '))(storyOf(p, x.slug)), docIndex: x.k, prog: progressOf(x.d), lastTs: x.d.mtime ? new Date(x.d.mtime * 1000).toISOString() : '' }));
     return { live: p.features, docs: fromDocs };
   }
   function laneText(prog) {
@@ -1191,11 +1216,135 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const tone = { live: 'sky', done: 'emerald', wait: 'amber', pause: 'slate' }[k];
     const lt = laneText(progressOf(planOf(p, f)));
     return `<a class="card feature-mini${f.live ? ' is-live' : ''}${sel ? ' is-sel' : ''}" href="${featHref(p, f)}"${sel ? ' aria-current="page"' : ''}>
+      ${(st => st ? `<span class="sid">${esc(st.id)} · ${esc(modName(p.backlog, st.module))}</span>` : '')(storyOf(p, featSlug(f.branch)))}
       <div class="row between"><b>${esc(f.name)}</b><span class="pill tone-${tone}">${icon(k === 'done' ? 'check-check' : k === 'live' ? 'loader-circle' : k === 'wait' ? 'circle-pause' : 'circle', 'sm')}${esc(lbl)}</span></div>
       ${f.live && p.workingNow.length ? `<div class="faint">${icon('bot', 'sm')} ${p.workingNow.map(r => esc(agentLabel(r.agent))).join(', ')} au travail</div>` : lt ? `<div class="faint">${esc(lt)}</div>` : ''}
       <div class="bar"><i style="width:${f.pct}%"></i></div>
       <div class="row between faint"><span class="mono" style="font-size:12px">${esc(f.branch)}</span><span>${ago(f.lastTs)}</span></div></a>`;
   }
+  // ---------- Backlog (docs/backlog/backlog.json, commande /backlog) ----------
+  // L'état réel d'une story démarrée vient de sa feature (branche ou plan au slug de la story) : backlog.json n'en sait
+  // que « à faire », « livrée » (hors factory) ou « retirée ».
+  const storyHref = (p, s) => `#/projet/${encodeURIComponent(p.id)}/backlog/${encodeURIComponent(s.id)}`;
+  const modName = (b, id) => ((b.modules || []).find(m => m.id === id) || {}).name || (id ? id : 'Sans module');
+  function storyMatch(s, slug) {
+    if (!slug) return false;
+    slug = slug.toLowerCase();
+    const sid = s.id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return (s.slug && slug === s.slug.toLowerCase()) || slug === sid || slug.startsWith(sid + '-');
+  }
+  function storyOf(p, slug) { return p.backlog ? (p.backlog.stories || []).find(s => storyMatch(s, slug)) || null : null; }
+  function storyState(p, s) {
+    const f = (p.features || []).find(x => x.kind === 'Feature' && storyMatch(s, featSlug(x.branch)));
+    if (f) {
+      const [k, lbl] = featState(p, f);
+      return { key: k === 'done' ? 'done' : 'started', label: lbl, tone: { live: 'sky', done: 'emerald', wait: 'amber', pause: 'slate' }[k], ic: k === 'done' ? 'check-check' : 'loader-circle', href: featHref(p, f), feature: f };
+    }
+    const k = (p.docs || []).findIndex(d => /^docs\/specs\/.+-plan\.md$/i.test(d.rel) && storyMatch(s, d.name.replace(/-plan\.md$/i, '')));
+    if (k >= 0) {
+      const pr = progressOf(p.docs[k]), all = pr && Object.keys(pr.parts).length && Object.values(pr.parts).every(v => v === 'done');
+      return { key: all ? 'done' : 'started', label: all ? 'Terminée' : 'En cours (plan)', tone: all ? 'emerald' : 'sky', ic: all ? 'check-check' : 'file-text', href: `#/projet/${encodeURIComponent(p.id)}/doc/${k}` };
+    }
+    const st = (s.status || '').toLowerCase();
+    if (/^livr/.test(st)) return { key: 'done', label: 'Livrée', tone: 'emerald', ic: 'check-check' };
+    if (/^retir/.test(st)) return { key: 'removed', label: 'Retirée', tone: 'rose', ic: 'circle' };
+    return { key: 'todo', label: 'À faire', tone: 'slate', ic: 'circle' };
+  }
+  const prioTone = pr => /^(haute|high|must|p0|p1|critique)/i.test(pr || '') ? 'rose' : /^(moyenne|medium|should|p2)/i.test(pr || '') ? 'amber' : 'slate';
+  // « En tant que adhérent » → « En tant qu'adhérent ».
+  const asWho = a => (/^[aeiouyhàâéèêëîïôûü]/i.test(a || '') ? 'En tant qu\u2019' : 'En tant que ');
+  const scopeFlag = sc => sc === 'back' ? ' --back' : sc === 'front' ? ' --front' : '';
+  function storyCommand(s, sc, full, b) {
+    const one = t => String(t || '').replace(/\s+/g, ' ').trim();
+    let c = `${P}feature --story ${s.id}${scopeFlag(sc)}`;
+    if (!full) return c;
+    const parts = [one(s.title) + '.'];
+    if (s.asA || s.iWant) parts.push(`${asWho(one(s.asA)).replace('\u2019', "'")}${one(s.asA) || '…'}, je veux ${one(s.iWant) || '…'}${s.soThat ? ', afin de ' + one(s.soThat) : ''}.`);
+    if (s.description) parts.push(one(s.description));
+    if ((s.criteria || []).length) parts.push(`Critères d'acceptation : ${s.criteria.map(x => one(x).replace(/^[-*•]\s*/, '')).join(' ; ')}.`);
+    parts.push(`Module : ${modName(b, s.module)}.`);
+    if (s.priority) parts.push(`Priorité : ${one(s.priority)}.`);
+    if ((s.dependsOn || []).length) parts.push(`Dépend de : ${s.dependsOn.join(', ')}.`);
+    return c + ' ' + parts.join(' ');
+  }
+  function storyCard(p, s) {
+    const st = storyState(p, s);
+    return `<a class="card story-mini" href="${storyHref(p, s)}">
+      <div class="row between"><span class="sid">${esc(s.id)}</span><span class="pill tone-${st.tone}">${icon(st.ic, 'sm')}${esc(st.label)}</span></div>
+      <b>${esc(s.title || '(sans titre)')}</b>
+      <div class="chips">${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">${esc(s.priority)}</span>` : ''}${s.estimate ? `<span class="chip">${esc(s.estimate)} pts</span>` : ''}${(s.dependsOn || []).length ? `<span class="chip">dépend de ${esc(s.dependsOn.join(', '))}</span>` : ''}</div></a>`;
+  }
+  function backlogCounts(p) {
+    const c = { todo: 0, started: 0, done: 0, removed: 0 };
+    ((p.backlog || {}).stories || []).forEach(s => { c[storyState(p, s).key]++; });
+    return c;
+  }
+  function viewBacklog(id) {
+    const p = projects.find(x => x.id === id);
+    if (!p) return `<a class="back" href="#/projets">${icon('arrow-left', 'sm')} Projets</a>${emptyBox('triangle-alert', 'Projet introuvable', '')}`;
+    const b = p.backlog;
+    const head = `<a class="back" href="#/projets">${icon('folder-kanban', 'sm')} Projets</a>
+      <div class="row between" style="flex-wrap:wrap"><h1 class="page-title">${esc(p.name)}</h1>${headPill(p)}</div>
+      <p class="lead">Les user stories du backlog importé : une story, une feature. Clique sur une story pour obtenir sa commande.</p>${projectTabs(p, 'backlog')}`;
+    if (!b || !(b.stories || []).length) return head + emptyBox('list-checks', 'Pas encore de backlog', `Importe ton backlog (Excel, CSV, Word, Markdown ou PDF) : <code>${esc(P)}backlog &lt;fichier&gt;</code>. Claude détecte les modules et les stories, te les fait valider, puis elles apparaissent ici.`);
+    const c = backlogCounts(p), pid = encodeURIComponent(p.id);
+    const mods = [...(b.modules || []).map(m => m.id)];
+    b.stories.forEach(s => { if (!mods.includes(s.module)) mods.push(s.module); });
+    const src = b.source || {};
+    return head + `
+      <div class="kpis" style="margin-top:14px">
+        <div class="card kpi">${badge('list-checks', 'slate')}<div><b>${c.todo}</b><span>à faire</span></div></div>
+        <div class="card kpi">${badge('loader-circle', 'sky')}<div><b>${c.started}</b><span>en cours</span></div></div>
+        <div class="card kpi">${badge('check-check', 'emerald')}<div><b>${c.done}</b><span>terminées ou livrées</span></div></div>
+        <div class="card kpi">${badge('layers', 'accent')}<div><b>${mods.length}</b><span>module${mods.length > 1 ? 's' : ''}</span></div></div></div>
+      <p class="faint" style="margin:10px 0 0">${b.title ? esc(b.title) + ' · ' : ''}${src.file ? 'source ' + esc(src.file) + ' · ' : ''}${src.updated || src.imported ? 'mis à jour le ' + esc(src.updated || src.imported) + ' · ' : ''}mise à jour : <code>${esc(P)}backlog &lt;nouveau fichier&gt;</code>${c.removed ? ` · ${c.removed} retirée${c.removed > 1 ? 's' : ''}` : ''}</p>
+      ${mods.length > 1 ? `<div class="mod-chips no-print">${mods.map((m, i) => `<a class="chip" href="#/projet/${pid}/backlog" data-scroll="mod-${i}">${esc(modName(b, m))} · ${b.stories.filter(s => s.module === m).length}</a>`).join('')}</div>` : ''}
+      ${mods.map((m, i) => { const list = b.stories.filter(s => s.module === m); const desc = ((b.modules || []).find(x => x.id === m) || {}).description;
+        return list.length ? `<h2 class="section" id="mod-${i}">${icon('layers')} ${esc(modName(b, m))} <span class="hint">· ${list.length} stor${list.length > 1 ? 'ies' : 'y'}${desc ? ' · ' + esc(desc) : ''}</span></h2>
+          <div class="grid-3">${list.map(s => storyCard(p, s)).join('')}</div>` : ''; }).join('')}`;
+  }
+  function viewStory(id, sid) {
+    const p = projects.find(x => x.id === id);
+    const b = p && p.backlog, s = b && (b.stories || []).find(x => x.id === sid);
+    if (!s) return `<a class="back" href="${p ? `#/projet/${encodeURIComponent(p.id)}/backlog` : '#/projets'}">${icon('arrow-left', 'sm')} Backlog</a>${emptyBox('file-search', 'Story introuvable', 'Elle a peut-être été retirée du backlog : reviens à la liste.')}`;
+    const st = storyState(p, s), sc = ['back', 'front', 'both'].includes(s.scope) ? s.scope : '';
+    const choices = [['both', 'Backend + frontend', 'monitor-smartphone'], ['back', 'Backend seul', 'server'], ['front', 'Frontend seul', 'smartphone']];
+    const deps = (s.dependsOn || []).map(d => { const ds = b.stories.find(x => x.id === d); return ds ? `<a class="chip" href="${storyHref(p, ds)}">${esc(d)} · ${esc(storyState(p, ds).label)}</a>` : `<span class="chip">${esc(d)}</span>`; }).join('');
+    const short = storyCommand(s, sc, false, b), full = storyCommand(s, sc, true, b);
+    return `<a class="back" href="#/projet/${encodeURIComponent(p.id)}/backlog">${icon('arrow-left', 'sm')} Backlog de ${esc(p.name)}</a>
+      <div class="row between" style="flex-wrap:wrap"><h1 class="page-title"><span class="sid" style="font-size:16px">${esc(s.id)}</span> ${esc(s.title || '(sans titre)')}</h1>
+        <span class="pill tone-${st.tone}">${icon(st.ic, 'sm')}${esc(st.label)}</span></div>
+      <div class="chips" style="margin:6px 0 4px"><span class="chip">${icon('layers', 'sm')} ${esc(modName(b, s.module))}</span>${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">priorité ${esc(s.priority)}</span>` : ''}${s.estimate ? `<span class="chip">${esc(s.estimate)} pts</span>` : ''}${s.sourceRef ? `<span class="chip">source : ${esc(s.sourceRef)}</span>` : ''}</div>
+      ${st.href ? `<div class="callout tone-sky">${icon(st.ic)}<div><b>Story démarrée : ${esc(st.label.toLowerCase())}.</b> <a href="${st.href}">Voir son parcours</a>${st.feature ? ` (branche <span class="mono">${esc(st.feature.branch)}</span>)` : ''}. Pour la reprendre : <code>${esc(P)}feature --resume ${esc(s.slug || featSlug((st.feature || {}).branch || ''))}</code>.</div></div>` : ''}
+      ${st.key === 'removed' ? `<div class="callout tone-rose">${icon('triangle-alert')}<div><b>Story retirée du backlog</b> lors de la dernière mise à jour : elle n'est plus dans le fichier source.</div></div>` : ''}
+      <div class="two-cols" style="margin-top:14px">
+        <div>
+          <h2 class="section">${icon('book-open')} La story</h2>
+          <div class="card story-pane">
+            ${s.asA || s.iWant ? `<p><b>${asWho(s.asA).trim()}</b>${/\u2019$/.test(asWho(s.asA)) ? '' : ' '}${esc(s.asA || '…')}, <b>je veux</b> ${esc(s.iWant || '…')}${s.soThat ? `, <b>afin de</b> ${esc(s.soThat)}` : ''}.</p>` : ''}
+            ${s.description ? `<p>${esc(s.description).replace(/\n/g, '<br>')}</p>` : ''}
+            ${!s.asA && !s.iWant && !s.description ? '<p class="faint">Pas de description dans le backlog : la rédactrice de specs te posera les questions.</p>' : ''}
+            <h3>Critères d'acceptation</h3>
+            ${(s.criteria || []).length ? `<ul>${s.criteria.map(x => `<li>${esc(x.replace(/^[-*•]\s*/, ''))}</li>`).join('')}</ul>` : '<p class="faint">Aucun dans le backlog : ils seront définis dans la spec.</p>'}
+            ${deps ? `<h3>Dépend de</h3><div class="chips">${deps}</div>` : ''}
+            ${s.notes ? `<h3>Notes</h3><p>${esc(s.notes)}</p>` : ''}
+          </div></div>
+        <div>
+          <h2 class="section">${icon('terminal')} Lancer la feature</h2>
+          <div class="card story-pane">
+            <p style="margin-top:0">Copie la commande et colle-la dans Claude, à la racine du projet. Elle lit la story dans <code>docs/backlog/backlog.json</code> : spec, plan et branche <span class="mono">feature/${esc(s.slug || '…')}</span>.</p>
+            <div class="cmd-box"><code>${esc(short)}</code><button type="button" class="btn primary no-print" data-copy-text="${esc(short)}">${icon('copy', 'sm')} Copier</button><span class="copied" hidden>Copié !</span></div>
+            ${(() => { const wait = (s.dependsOn || []).filter(d => { const ds = b.stories.find(x => x.id === d); return ds && storyState(p, ds).key !== 'done'; });
+              return wait.length ? `<div class="callout tone-amber" style="margin-top:12px">${icon('triangle-alert')}<div>Dépend de <b>${esc(wait.join(', '))}</b>, pas encore terminée${wait.length > 1 ? 's' : ''} : Claude te le signalera avant de commencer.</div></div>` : ''; })()}
+            <p class="faint" style="margin:12px 0 6px">Périmètre${sc ? ' — suggestion du backlog : <b>' + esc(choices.find(x => x[0] === sc)[1]) + '</b>' : ''} :</p>
+            <div class="choice-row no-print">${choices.map(([k, lbl, ic]) => { const t = storyCommand(s, k === 'both' ? '' : k, false, b); return `<button type="button" class="btn${k === (sc || 'both') ? ' primary' : ''}" data-copy-text="${esc(t)}" title="${esc(t)}">${icon(ic, 'sm')} ${esc(lbl)}</button>`; }).join('')}<span class="copied" hidden>Copié !</span></div>
+            <details style="margin-top:14px"><summary>Version complète, avec le texte de la story</summary>
+              <p class="faint">Pour une session où le backlog n'est pas encore commité, ou pour relire ce que Claude recevra.</p>
+              <pre class="cmd-full mono">${esc(full)}</pre>
+              <div class="choice-row no-print"><button type="button" class="btn" data-copy-text="${esc(full)}">${icon('copy', 'sm')} Copier la version complète</button><span class="copied" hidden>Copié !</span></div></details>
+          </div></div></div>`;
+  }
+
   function viewProject(id, branch) {
     const p = projects.find(x => x.id === id);
     if (!p) return `<a class="back" href="#/projets">${icon('arrow-right')} Projets</a>${emptyBox('triangle-alert', 'Projet introuvable', '')}`;
@@ -1226,8 +1375,16 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     <p class="lead mono" style="font-size:13px">${esc(p.path)}</p>
     ${projectTabs(p, 'suivi')}
     ${(() => { const all = projectFeatures(p), n = all.live.length + all.docs.length;
-      return n ? `<h2 class="section">${icon('layout-grid')} Features du projet <span class="hint">· ${n} · clique sur une feature pour voir son parcours</span></h2>
-        <div class="grid-3">${all.live.map(x => featureCard(p, x, x === f)).join('')}${all.docs.map(x => featureCard(p, x, false)).join('')}</div>` : ''; })()}
+      // Stories du backlog pas encore démarrées : 9 au plus ici (priorité haute d'abord), le reste dans l'onglet Backlog.
+      const todo = ((p.backlog || {}).stories || []).filter(s => storyState(p, s).key === 'todo');
+      const rank = s => ({ rose: 0, amber: 1, slate: 2 }[prioTone(s.priority)]);
+      const shown = todo.slice().sort((a, c) => rank(a) - rank(c)).slice(0, 9);
+      const featHtml = n ? `<h2 class="section">${icon('layout-grid')} Features du projet <span class="hint">· ${n} · clique sur une feature pour voir son parcours</span></h2>
+        <div class="grid-3">${all.live.map(x => featureCard(p, x, x === f)).join('')}${all.docs.map(x => featureCard(p, x, false)).join('')}</div>` : '';
+      const todoHtml = todo.length ? `<h2 class="section">${icon('list-checks')} À faire — backlog <span class="hint">· ${todo.length} stor${todo.length > 1 ? 'ies' : 'y'} · clique sur une story pour obtenir sa commande</span></h2>
+        <div class="grid-3">${shown.map(s => storyCard(p, s)).join('')}</div>
+        ${todo.length > shown.length ? `<p style="margin:10px 0 0"><a class="btn" href="#/projet/${encodeURIComponent(p.id)}/backlog">${icon('list-checks', 'sm')} Tout le backlog (${todo.length} à faire) ${icon('arrow-right', 'sm')}</a></p>` : ''}` : '';
+      return featHtml + todoHtml; })()}
     <h2 class="section">${icon('workflow')} ${f ? esc(f.kind) + ' : ' + esc(f.name) : 'Process'} ${f && f.live ? '<span class="live">en cours</span>' : ''} ${f ? `<span class="hint">· <span class="mono">${esc(f.branch)}</span></span>` : ''}</h2>
     ${f ? `<div class="card process">${isDef ? now : ''}${L ? laneGraph(L) : stepper(f)}${callout}</div>`
       : (callout ? `<div class="card process">${callout}</div>` : emptyBox('workflow', 'Aucune feature en cours', `Le process s'affiche dès que tu travailles sur une branche de feature avec <code>${esc(P)}feature</code>.`))}
@@ -1321,6 +1478,8 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
           <li><span>Dans Claude, à la racine du projet : <code>${esc(P)}init</code> — architecture, branche d'intégration, intégrations, dossiers.</span></li>
           <li><span>Relance Claude, complète <code>CLAUDE.md</code>, puis <code>${esc(P)}init-architecture &lt;module&gt;</code>.</span></li>
           <li><span>Si besoin, le frontend : <code>${esc(P)}add-frontend</code> ; et, si tu veux, le design en amont : <code>${esc(P)}design-project</code>. Ensuite, chaque besoin passe par <code>${esc(P)}feature</code>.</span></li>
+          <li><span>Tu as un backlog (Excel, CSV, Word, Markdown, PDF) ? <code>${esc(P)}backlog &lt;fichier&gt;</code> : ses modules et user stories arrivent dans l'onglet <b>Backlog</b> du projet ;
+            chaque story y a sa commande prête à copier, <code>${esc(P)}feature --story &lt;id&gt;</code>. Une nouvelle version du fichier se réimporte de la même façon (différences validées par toi).</span></li>
         </ol></section>
       <section id="d-commandes" class="card block"><h3>Commandes</h3><p>Lues directement dans le kit installé : cette liste est toujours à jour.</p>
         <table><thead><tr><th>Commande</th><th>À quoi elle sert</th></tr></thead><tbody>
@@ -1428,7 +1587,9 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const md = h.match(/^#\/projet\/([^/]+)\/doc\/(\d+)$/);
     const dz = h.match(/^#\/projet\/([^/]+)\/design(?:\/(system|\d+))?$/);
     const ar = h.match(/^#\/projet\/([^/]+)\/architecture$/);
+    const bl = h.match(/^#\/projet\/([^/]+)\/backlog(?:\/(.+))?$/);
     if (md) { html = viewDoc(decodeURIComponent(md[1]), +md[2]); active = 'projets'; }
+    else if (bl) { html = bl[2] != null ? viewStory(decodeURIComponent(bl[1]), decodeURIComponent(bl[2])) : viewBacklog(decodeURIComponent(bl[1])); active = 'projets'; }
     else if (ar) { html = viewArchitecture(decodeURIComponent(ar[1])); active = 'projets'; }
     else if (dz) { html = dz[2] != null ? viewScreen(decodeURIComponent(dz[1]), dz[2]) : viewDesign(decodeURIComponent(dz[1])); active = 'projets'; }
     else if (/^#\/projet\/[^/]+\/feature\/.+$/.test(h)) { const m = h.match(/^#\/projet\/([^/]+)\/feature\/(.+)$/); html = viewProject(decodeURIComponent(m[1]), decodeURIComponent(m[2])); active = 'projets'; }
@@ -1516,6 +1677,8 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
       });
       return;
     }
+    const sc = ev.target.closest('[data-scroll]');
+    if (sc) { ev.preventDefault(); const el = document.getElementById(sc.dataset.scroll); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const g = ev.target.closest('[data-goto-reply]');
     if (g) {
       const box = document.querySelector('.reply');
