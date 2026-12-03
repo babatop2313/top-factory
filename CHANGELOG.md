@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.8.2 — Détecteur Impeccable sans blocage
+Mettre à jour le plugin, puis relancer `/top-factory:init` dans les projets (permissions mises à jour). Conseillé :
+`npm install -g impeccable`.
+
+- Détecteur lancé avec `npx --yes impeccable detect` (plus de blocage sur la question de téléchargement) ; installé
+  globalement, `impeccable detect` suffit.
+- Permissions du kit : le détecteur Impeccable est autorisé sans demande à chaque contrôle.
+- Fausses alertes certaines ou exceptions admises : `impeccable hooks ignore-value`, signalées dans le bilan.
+- Sur une proposition, le bilan sépare les alertes propres à la proposition de celles héritées de la version validée.
+
 ## v4.8.1 — Point d'arrêt design dans /fix-bug, processus arrêtés, scores détaillés
 Mettre à jour le plugin ; rien à faire dans les projets.
 
