@@ -88,7 +88,7 @@ for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
   p=$(jq -r --arg id "$id" '.[$id].path' "$reg")
   echo '[]' > "$work/ev.json"
   if [ -f "$home/events/$id.jsonl" ]; then
-    tail -n 300 "$home/events/$id.jsonl" | jq -cs '[.[] | objects]' > "$work/ev.json" 2>/dev/null || echo '[]' > "$work/ev.json"
+    tail -n 2500 "$home/events/$id.jsonl" | jq -cs '[.[] | objects]' > "$work/ev.json" 2>/dev/null || echo '[]' > "$work/ev.json"
   fi
   exists=false; br=""; last=""
   echo '[]' > "$work/specs.json"; : > "$work/docs.jsonl"; echo 'null' > "$work/design.json"
@@ -299,6 +299,7 @@ cat <<'TF_HTML_END'
   code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
   .feature-mini { padding: 16px 18px; display: grid; gap: 10px; text-decoration: none; }
   .feature-mini:hover { border-color: var(--accent); }
+  .list li.sel { background: var(--accent-soft); }
   .row { display: flex; align-items: center; gap: 10px; } .row.between { justify-content: space-between; }
   .bar { height: 6px; border-radius: 99px; background: var(--slate-soft); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
@@ -1127,7 +1128,7 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
         <a class="btn" href="#/projet/${encodeURIComponent(p.id)}">${p.key === 'validation' ? 'Répondre' : 'Voir le projet'} ${icon('arrow-right', 'sm')}</a></div>`).join('')
       : emptyBox('sparkles', 'Rien à faire pour toi', 'Tu seras prévenu dès qu\'une validation ou une autorisation sera nécessaire.')}</div>
     <h2 class="section">${icon('workflow')} Features en cours</h2>
-    ${feats.length ? `<div class="grid-2">${feats.map(({ p, f }) => `<a class="card feature-mini${f.live ? ' is-live' : ''}" href="#/projet/${encodeURIComponent(p.id)}">
+    ${feats.length ? `<div class="grid-2">${feats.map(({ p, f }) => `<a class="card feature-mini${f.live ? ' is-live' : ''}" href="${featHref(p, f)}">
         <div class="row between"><b>${esc(f.name)} ${f.live ? '<span class="live">en cours</span>' : ''}</b><span class="faint">${esc(p.name)}</span></div>
         ${f.live && p.workingNow.length ? `<div class="faint">${icon('bot', 'sm')} ${p.workingNow.map(r => esc(agentLabel(r.agent))).join(', ')} au travail</div>` : ''}
         <div class="bar"><i style="width:${f.pct}%"></i></div>
@@ -1150,13 +1151,25 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
       : emptyBox('folder', 'Aucun projet', 'Ouvre Claude dans un projet initialisé avec la factory : il apparaîtra ici.')}`;
   }
 
-  function viewProject(id) {
+  const featHref = (p, f) => `#/projet/${encodeURIComponent(p.id)}/feature/${encodeURIComponent(f.branch)}`;
+  // État résumé d'une feature pour l'historique : terminée (PR ou commit final), en cours, en pause.
+  function featState(p, f) {
+    if (f.live) return ['live', 'En cours'];
+    if (f.st[f.st.length - 1] === 'done') return ['done', 'Terminée'];
+    if (f.waiting >= 0) return ['wait', 'En attente de ta réponse'];
+    return ['pause', 'En pause'];
+  }
+  function viewProject(id, branch) {
     const p = projects.find(x => x.id === id);
     if (!p) return `<a class="back" href="#/projets">${icon('arrow-right')} Projets</a>${emptyBox('triangle-alert', 'Projet introuvable', '')}`;
-    const f = p.current || p.features[0];
+    const def = p.current || p.features[0];
+    const f = branch ? p.features.find(x => x.branch === branch) : def;
+    if (branch && !f) return `<a class="back" href="#/projet/${encodeURIComponent(p.id)}">${icon('arrow-left', 'sm')} ${esc(p.name)}</a>${emptyBox('history', 'Historique introuvable', 'Cette branche n\'a plus d\'activité enregistrée (journal limité aux derniers événements).')}`;
+    const isDef = f === def;
     const lc = (p.lastCommit || '').split('|');
     let callout = '';
-    if (f && f.waiting >= 0) callout = `<div class="callout tone-amber">${icon('circle-pause')}<div><b>À toi : ${esc(f.model[f.waiting].gate)}.</b><br>Relis le document, choisis ta réponse ci-dessous, copie-la et colle-la dans ta session Claude.</div></div>` + replyPanel(p, f);
+    if (!isDef) callout = `<div class="callout tone-slate">${icon('history')}<div><b>Historique de la feature « ${esc(f.name)} ».</b> ${esc(featState(p, f)[1])} · dernière activité ${ago(f.lastTs)}. <a href="#/projet/${encodeURIComponent(p.id)}">Revenir à la feature en cours</a></div></div>`;
+    else if (f && f.waiting >= 0) callout = `<div class="callout tone-amber">${icon('circle-pause')}<div><b>À toi : ${esc(f.model[f.waiting].gate)}.</b><br>Relis le document, choisis ta réponse ci-dessous, copie-la et colle-la dans ta session Claude.</div></div>` + replyPanel(p, f);
     else if (p.key === 'validation') callout = `<div class="callout tone-amber">${icon('circle-pause')}<div><b>Claude attend ta validation.</b></div></div>` + replyPanel(p, null);
     else if (p.key === 'permission') {
       // Ancien format (avant la v4.5) : message anglais de Claude Code, remplacé par une phrase claire.
@@ -1168,7 +1181,7 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
         <span class="faint">Ce tableau de bord ne répond pas à ta place : une page web qui autorise des commandes contournerait tes garde-fous.</span></div></div>`;
     }
     else if (f && f.st.includes('active')) callout = `<div class="callout tone-sky">${icon('bot')}<div><b>${esc(f.current.label)} en cours.</b> ${esc(f.current.help || '')}</div></div>`;
-    const others = p.features.filter(x => x !== f);
+    const others = p.features;
     const L = f && f.kind === 'Feature' ? lanesOf(p, f) : null;
     const schemas = L && L.plan ? mermaidBlocks(L.plan.content, 2) : [];
     const now = p.workingNow.length ? `<div class="now">${icon('bot')} ${p.workingNow.map(r => `<span>${esc(agentLabel(r.agent))} au travail depuis ${dur(r.start, new Date().toISOString())}</span>`).join(' · ')}</div>` : '';
@@ -1177,13 +1190,14 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
     <p class="lead mono" style="font-size:13px">${esc(p.path)}</p>
     ${projectTabs(p, 'suivi')}
     <h2 class="section">${icon('workflow')} ${f ? esc(f.kind) + ' : ' + esc(f.name) : 'Process'} ${f && f.live ? '<span class="live">en cours</span>' : ''} ${f ? `<span class="hint">· <span class="mono">${esc(f.branch)}</span></span>` : ''}</h2>
-    ${f ? `<div class="card process">${now}${L ? laneGraph(L) : stepper(f)}${callout}</div>`
+    ${f ? `<div class="card process">${isDef ? now : ''}${L ? laneGraph(L) : stepper(f)}${callout}</div>`
       : (callout ? `<div class="card process">${callout}</div>` : emptyBox('workflow', 'Aucune feature en cours', `Le process s'affiche dès que tu travailles sur une branche de feature avec <code>${esc(P)}feature</code>.`))}
     ${schemas.length ? `<h2 class="section">${icon('layers')} Schémas de la feature <span class="hint">· ${esc(L.plan.name)}</span></h2><div class="card" style="padding:16px">${schemas.map(mmdFigure).join('')}</div>` : ''}
     ${f ? `<h2 class="section">${icon('users-round')} Qui a fait quoi <span class="hint">· ${esc(f.name)}</span></h2>${runsTable(f.runs || [])}` : ''}
     <div class="two-cols" style="margin-top:14px">
       <div><h2 class="section">${icon('history')} Activité</h2>
-        ${(p.events || []).length ? `<div class="card feed">${(p.events || []).filter(e => e.kind !== 'prompt').slice(-25).reverse().map(e => feedItem(e)).join('')}</div>` : emptyBox('history', 'Pas encore d\'activité', '')}</div>
+        ${(() => { const evs = (p.events || []).filter(e => e.kind !== 'prompt' && (isDef || e.branch === f.branch));
+          return evs.length ? `<div class="card feed">${evs.slice(isDef ? -25 : -60).reverse().map(e => feedItem(e)).join('')}</div>` : emptyBox('history', 'Pas encore d\'activité', ''); })()}</div>
       <div><h2 class="section">${icon('info')} Projet</h2>
         <dl class="card kv"><dt>Branche</dt><dd>${p.branch ? `<span class="mono">${esc(p.branch)}</span>` : '—'}</dd>
           <dt>Dernier commit</dt><dd>${lc[0] ? esc(lc[0]) + `<div class="faint">${fmt(lc[1])}</div>` : '—'}</dd>
@@ -1191,7 +1205,8 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
           <dt>Frontend</dt><dd class="mono">${esc(p.frontend == null ? 'aucun' : p.frontend)}</dd><dt>Kit</dt><dd>${p.kit ? 'v' + esc(p.kit) : '—'}</dd></dl>
         <h2 class="section">${icon('file-text')} Documents</h2>
         ${(p.docs || []).length ? `<ul class="card list">${p.docs.map((d, k) => `<li><a class="doclink row" style="width:100%" href="#/projet/${encodeURIComponent(p.id)}/doc/${k}">${icon(/claude\.md$/i.test(d.name) ? 'book-open' : d.rel === 'docs/architecture/overview.md' ? 'layers' : /^docs\/api\//.test(d.rel) ? 'plug' : 'file-text', 'sm')}<span>${esc(/claude\.md$/i.test(d.name) ? 'Mémoire du projet (CLAUDE.md)' : d.rel === 'docs/architecture/overview.md' ? 'Architecture du projet' : /^docs\/api\//.test(d.rel) ? 'Contrat d\'API : ' + d.name : d.name)}</span><span class="faint" style="margin-left:auto">${d.mtime ? fmt(new Date(d.mtime * 1000).toISOString()) : ''}</span></a></li>`).join('')}</ul>` : emptyBox('file-search', 'Aucun document', 'Les specs et plans de <code>docs/specs</code> et le <code>CLAUDE.md</code> apparaîtront ici.')}
-        ${others.length ? `<h2 class="section">${icon('git-branch')} Autres branches</h2><ul class="card list">${others.map(o => `<li>${icon('git-branch', 'sm')}<span>${esc(o.name)}</span><span class="faint" style="margin-left:auto">${o.done}/${o.total} · ${ago(o.lastTs)}</span></li>`).join('')}</ul>` : ''}
+        ${others.length ? `<h2 class="section">${icon('git-branch')} Historique des features <span class="hint">· ${others.length}</span></h2><ul class="card list">${others.map(o => { const [k, lbl] = featState(p, o);
+          return `<li${o === f ? ' class="sel"' : ''}><a class="doclink row" style="width:100%" href="${featHref(p, o)}">${icon(k === 'done' ? 'check-check' : k === 'live' ? 'loader-circle' : k === 'wait' ? 'circle-pause' : 'git-branch', 'sm')}<span>${esc(o.name)}${o === f ? ' <span class="faint">(affichée)</span>' : ''}</span><span class="faint" style="margin-left:auto">${esc(lbl)} · ${ago(o.lastTs)}</span></a></li>`; }).join('')}</ul>` : ''}
       </div></div>`;
   }
 
@@ -1379,6 +1394,7 @@ const ICONS = {"git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx
     if (md) { html = viewDoc(decodeURIComponent(md[1]), +md[2]); active = 'projets'; }
     else if (ar) { html = viewArchitecture(decodeURIComponent(ar[1])); active = 'projets'; }
     else if (dz) { html = dz[2] != null ? viewScreen(decodeURIComponent(dz[1]), dz[2]) : viewDesign(decodeURIComponent(dz[1])); active = 'projets'; }
+    else if (/^#\/projet\/[^/]+\/feature\/.+$/.test(h)) { const m = h.match(/^#\/projet\/([^/]+)\/feature\/(.+)$/); html = viewProject(decodeURIComponent(m[1]), decodeURIComponent(m[2])); active = 'projets'; }
     else if (h.startsWith('#/projet/')) { html = viewProject(decodeURIComponent(h.slice(9))); active = 'projets'; }
     else if (h.startsWith('#/projets')) { html = viewProjects(); active = 'projets'; }
     else if (h.startsWith('#/docs')) { html = viewDocs(); active = 'docs'; }
