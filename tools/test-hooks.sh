@@ -645,6 +645,10 @@ bash "$H/dashboard.sh"
 BL() { DJ | jq -c --arg n "$(basename "$T")" "[.projects[] | select(.name == \$n)][0].backlog"; }
 ok '[ "$(BL | jq -r ".stories | length")" = 1 ] && [ "$(BL | jq -r ".stories[0].criteria | length")" = 2 ] && [ "$(BL | jq -r ".stories[0].estimate")" = 5 ]' "backlog : stories lues (critères en liste, estimation en texte, story sans identifiant ignorée)"
 ok '! DJ | grep -q "jean.dupont" && ! DJ | grep -q "<script>alert"' "backlog : champs hors format non repris, contenu échappé dans la page"
+printf '%s' '{"version":1,"modules":[],"stories":[{"id":"BIB-04","title":"Emprunter","features":["loan","x"],"priority":"hors version"}],"ignored":[{"id":"BIB-15","title":"Doublon","reason":"doublon de BIB-08"},"pas un objet"]}' > "$T/docs/backlog/backlog.json"
+bash "$H/dashboard.sh"
+ok '[ "$(BL | jq -c ".stories[0].features")" = "[\"loan\",\"x\"]" ] && [ "$(BL | jq -r ".ignored | length")" = 1 ] && [ "$(BL | jq -r ".ignored[0].reason")" = "doublon de BIB-08" ]' "backlog : features reliées et stories écartées lues"
+ok 'grep -q "En partie faite" "$D" && grep -q "Hors version" "$D" && grep -q "Écartées à l" "$D"' "backlog : états « en partie faite » et « hors version », liste des écartées"
 ok 'grep -q "function viewStory" "$D" && grep -q "feature --story" "$D"' "backlog : page d'une story avec sa commande /feature --story"
 printf 'pas du json' > "$T/docs/backlog/backlog.json"
 bash "$H/dashboard.sh" 2> "$T/err"; rc=$?

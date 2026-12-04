@@ -24,6 +24,9 @@ début de la session) et le chemin de la référence d'architecture active : un 
      feature n'est pas commitée) : dis-le et **⏸ ARRÊTE-TOI** jusqu'à ma confirmation. Le **slug** est celui de la story
      (champ `slug`) ; le périmètre par défaut est son champ `scope` (suggestion : confirme-le avec moi s'il n'est pas
      donné par `--back` / `--front`). Le texte qui suit l'identifiant complète la story, il ne la remplace pas.
+     Story **hors version** : confirmation avant de commencer. Story **en partie faite** (champ `features`) : lis
+     d'abord la spec et le plan de ces features et annonce-moi ce qui existe et ce qui manque ; la feature ne traite que
+     ce qui manque.
    - **Reprise** (`--resume <slug>`) : une partie de la feature est déjà faite. Lis `docs/specs/<slug>.md`,
      `docs/specs/<slug>-plan.md` (section **« Avancement »**), `docs/api/<slug>.md` et le design (`docs/design/design.json`).
      S'ils sont absents, arrête-toi. Annonce-moi ce qui est fait et ce qui reste (la partie indiquée par `--back` /

@@ -172,7 +172,8 @@ for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
           asA: (.asA | s(300)), iWant: (.iWant | s(600)), soThat: (.soThat | s(600)), description: (.description | s(3000)),
           criteria: (.criteria | l(40; 500)), priority: (.priority | s(40)), estimate: (.estimate | s(20)),
           dependsOn: (.dependsOn | l(20; 40)), scope: (.scope | s(10)), status: (.status | s(20)), slug: (.slug | s(80)),
-          sourceRef: (.sourceRef | s(120)), notes: (.notes | s(1000))} | select(.id != "")][0:1000] }' \
+          sourceRef: (.sourceRef | s(120)), notes: (.notes | s(1000)), features: (.features | l(10; 80))} | select(.id != "")][0:1000],
+        ignored: [(.ignored // [])[] | objects | {id: (.id | s(40)), title: (.title | s(300)), reason: (.reason | s(300))}][0:200] }' \
       "$p/docs/backlog/backlog.json" > "$work/backlog.json" 2>/dev/null || echo 'null' > "$work/backlog.json"
   fi
   # Outil de design du projet (.claude/stack.json, bloc « design ») ; à défaut, projet Claude Design épinglé par
@@ -1039,7 +1040,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const id = encodeURIComponent(p.id);
     return `<nav class="seg no-print"><a href="#/projet/${id}" class="${on === 'suivi' ? 'on' : ''}">${icon('workflow', 'sm')} Suivi</a>` +
       `<a href="#/projet/${id}/architecture" class="${on === 'architecture' ? 'on' : ''}">${icon('layers', 'sm')} Architecture${archDoc(p) && /statut\s*:\s*propos/i.test(archDoc(p).content.slice(0, 300)) ? ' <span class="count alert" style="margin:0">!</span>' : ''}</a>` +
-      `<a href="#/projet/${id}/backlog" class="${on === 'backlog' ? 'on' : ''}">${icon('list-checks', 'sm')} Backlog${p.backlog && (p.backlog.stories || []).length ? ` <span class="count" style="margin:0">${backlogCounts(p).todo}</span>` : ''}</a>` +
+      `<a href="#/projet/${id}/backlog" class="${on === 'backlog' ? 'on' : ''}">${icon('list-checks', 'sm')} Backlog${p.backlog && (p.backlog.stories || []).length ? ` <span class="count" style="margin:0">${backlogCounts(p).open}</span>` : ''}</a>` +
       `<a href="#/projet/${id}/design" class="${on === 'design' ? 'on' : ''}">${icon('palette', 'sm')} Design${p.design && (p.design.screens.some(x => x.status === 'proposé' || x.proposal) || (p.design.designSystem || {}).proposal) ? ' <span class="count alert" style="margin:0">!</span>' : ''}</a></nav>`;
   }
   function viewDesign(id) {
@@ -1196,7 +1197,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const fromDocs = (p.docs || []).map((d, k) => ({ d, k })).filter(({ d }) => /^docs\/specs\/.+-plan\.md$/i.test(d.rel))
       .map(({ d, k }) => ({ slug: d.name.replace(/-plan\.md$/i, '').toLowerCase(), d, k }))
       .filter(x => !seen.has(x.slug))
-      .map(x => ({ docOnly: true, name: (st => st ? `${st.id} · ${st.title}` : x.slug.replace(/[-_]/g, ' '))(storyOf(p, x.slug)), docIndex: x.k, prog: progressOf(x.d), lastTs: x.d.mtime ? new Date(x.d.mtime * 1000).toISOString() : '' }));
+      .map(x => ({ docOnly: true, name: storyLabel(p, x.slug) || x.slug.replace(/[-_]/g, ' '), docIndex: x.k, prog: progressOf(x.d), lastTs: x.d.mtime ? new Date(x.d.mtime * 1000).toISOString() : '' }));
     return { live: p.features, docs: fromDocs };
   }
   function laneText(prog) {
@@ -1216,7 +1217,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const tone = { live: 'sky', done: 'emerald', wait: 'amber', pause: 'slate' }[k];
     const lt = laneText(progressOf(planOf(p, f)));
     return `<a class="card feature-mini${f.live ? ' is-live' : ''}${sel ? ' is-sel' : ''}" href="${featHref(p, f)}"${sel ? ' aria-current="page"' : ''}>
-      ${(st => st ? `<span class="sid">${esc(st.id)} · ${esc(modName(p.backlog, st.module))}</span>` : '')(storyOf(p, featSlug(f.branch)))}
+      ${(l => l.length ? `<span class="sid">${esc(l.map(x => x.id).join(', '))} · ${esc(modName(p.backlog, l[0].module))}</span>` : '')(storiesOf(p, featSlug(f.branch)))}
       <div class="row between"><b>${esc(f.name)}</b><span class="pill tone-${tone}">${icon(k === 'done' ? 'check-check' : k === 'live' ? 'loader-circle' : k === 'wait' ? 'circle-pause' : 'circle', 'sm')}${esc(lbl)}</span></div>
       ${f.live && p.workingNow.length ? `<div class="faint">${icon('bot', 'sm')} ${p.workingNow.map(r => esc(agentLabel(r.agent))).join(', ')} au travail</div>` : lt ? `<div class="faint">${esc(lt)}</div>` : ''}
       <div class="bar"><i style="width:${f.pct}%"></i></div>
@@ -1233,7 +1234,19 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const sid = s.id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     return (s.slug && slug === s.slug.toLowerCase()) || slug === sid || slug.startsWith(sid + '-');
   }
-  function storyOf(p, slug) { return p.backlog ? (p.backlog.stories || []).find(s => storyMatch(s, slug)) || null : null; }
+  // Feature existante reliée à la story (champ « features », rempli par /backlog avec l'accord de l'humain) : une feature
+  // faite avant l'import, sous un autre nom, peut couvrir une partie d'une ou de plusieurs stories.
+  const linkedTo = (s, slug) => !!slug && (s.features || []).some(x => x.toLowerCase() === slug.toLowerCase());
+  function storiesOf(p, slug) { return p.backlog ? (p.backlog.stories || []).filter(s => storyMatch(s, slug) || linkedTo(s, slug)) : []; }
+  function storyOf(p, slug) { return storiesOf(p, slug)[0] || null; }
+  // Nom d'une carte de feature : la story si la feature est la sienne, sinon le nom de la feature et les stories reliées.
+  const storyLabel = (p, slug) => {
+    const own = p.backlog ? (p.backlog.stories || []).find(s => storyMatch(s, slug)) : null;
+    if (own) return `${own.id} · ${own.title}`;
+    const l = storiesOf(p, slug);
+    return l.length ? `${slug.replace(/[-_]/g, ' ')} · ${l.map(x => x.id).join(', ')}` : '';
+  };
+  const isLater = s => /^(hors version|won)/i.test(s.priority || '');
   function storyState(p, s) {
     const f = (p.features || []).find(x => x.kind === 'Feature' && storyMatch(s, featSlug(x.branch)));
     if (f) {
@@ -1248,6 +1261,13 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const st = (s.status || '').toLowerCase();
     if (/^livr/.test(st)) return { key: 'done', label: 'Livrée', tone: 'emerald', ic: 'check-check' };
     if (/^retir/.test(st)) return { key: 'removed', label: 'Retirée', tone: 'rose', ic: 'circle' };
+    // Story reliée à une feature existante, sans feature à elle : faite en partie, il reste à la compléter.
+    const lf = (s.features || []).map(sl => (p.features || []).find(x => x.kind === 'Feature' && featSlug(x.branch).toLowerCase() === sl.toLowerCase())).find(Boolean);
+    const ld = lf ? -1 : (p.docs || []).findIndex(d => /^docs\/specs\/.+-plan\.md$/i.test(d.rel) && linkedTo(s, d.name.replace(/-plan\.md$/i, '')));
+    if (lf || ld >= 0 || (s.features || []).length)
+      return { key: 'partial', label: 'En partie faite', tone: 'amber', ic: 'loader-circle', linked: s.features || [],
+        href: lf ? featHref(p, lf) : ld >= 0 ? `#/projet/${encodeURIComponent(p.id)}/doc/${ld}` : '' };
+    if (isLater(s)) return { key: 'later', label: 'Hors version', tone: 'slate', ic: 'circle' };
     return { key: 'todo', label: 'À faire', tone: 'slate', ic: 'circle' };
   }
   const prioTone = pr => /^(haute|high|must|p0|p1|critique)/i.test(pr || '') ? 'rose' : /^(moyenne|medium|should|p2)/i.test(pr || '') ? 'amber' : 'slate';
@@ -1275,8 +1295,9 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
       <div class="chips">${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">${esc(s.priority)}</span>` : ''}${s.estimate ? `<span class="chip">${esc(s.estimate)} pts</span>` : ''}${(s.dependsOn || []).length ? `<span class="chip">dépend de ${esc(s.dependsOn.join(', '))}</span>` : ''}</div></a>`;
   }
   function backlogCounts(p) {
-    const c = { todo: 0, started: 0, done: 0, removed: 0 };
+    const c = { todo: 0, partial: 0, started: 0, done: 0, removed: 0, later: 0 };
     ((p.backlog || {}).stories || []).forEach(s => { c[storyState(p, s).key]++; });
+    c.open = c.todo + c.partial;   // à faire, dont celles faites en partie avant l'import
     return c;
   }
   function viewBacklog(id) {
@@ -1293,15 +1314,17 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     const src = b.source || {};
     return head + `
       <div class="kpis" style="margin-top:14px">
-        <div class="card kpi">${badge('list-checks', 'slate')}<div><b>${c.todo}</b><span>à faire</span></div></div>
+        <div class="card kpi">${badge('list-checks', 'slate')}<div><b>${c.open}</b><span>à faire${c.partial ? ` (dont ${c.partial} en partie faite${c.partial > 1 ? 's' : ''})` : ''}</span></div></div>
         <div class="card kpi">${badge('loader-circle', 'sky')}<div><b>${c.started}</b><span>en cours</span></div></div>
         <div class="card kpi">${badge('check-check', 'emerald')}<div><b>${c.done}</b><span>terminées ou livrées</span></div></div>
         <div class="card kpi">${badge('layers', 'accent')}<div><b>${mods.length}</b><span>module${mods.length > 1 ? 's' : ''}</span></div></div></div>
-      <p class="faint" style="margin:10px 0 0">${b.title ? esc(b.title) + ' · ' : ''}${src.file ? 'source ' + esc(src.file) + ' · ' : ''}${src.updated || src.imported ? 'mis à jour le ' + esc(src.updated || src.imported) + ' · ' : ''}mise à jour : <code>${esc(P)}backlog &lt;nouveau fichier&gt;</code>${c.removed ? ` · ${c.removed} retirée${c.removed > 1 ? 's' : ''}` : ''}</p>
+      <p class="faint" style="margin:10px 0 0">${b.title ? esc(b.title) + ' · ' : ''}${src.file ? 'source ' + esc(src.file) + ' · ' : ''}${src.updated || src.imported ? 'mis à jour le ' + esc(src.updated || src.imported) + ' · ' : ''}mise à jour : <code>${esc(P)}backlog &lt;nouveau fichier&gt;</code>${c.later ? ` · ${c.later} hors version` : ''}${c.removed ? ` · ${c.removed} retirée${c.removed > 1 ? 's' : ''}` : ''}</p>
       ${mods.length > 1 ? `<div class="mod-chips no-print">${mods.map((m, i) => `<a class="chip" href="#/projet/${pid}/backlog" data-scroll="mod-${i}">${esc(modName(b, m))} · ${b.stories.filter(s => s.module === m).length}</a>`).join('')}</div>` : ''}
       ${mods.map((m, i) => { const list = b.stories.filter(s => s.module === m); const desc = ((b.modules || []).find(x => x.id === m) || {}).description;
         return list.length ? `<h2 class="section" id="mod-${i}">${icon('layers')} ${esc(modName(b, m))} <span class="hint">· ${list.length} stor${list.length > 1 ? 'ies' : 'y'}${desc ? ' · ' + esc(desc) : ''}</span></h2>
-          <div class="grid-3">${list.map(s => storyCard(p, s)).join('')}</div>` : ''; }).join('')}`;
+          <div class="grid-3">${list.map(s => storyCard(p, s)).join('')}</div>` : ''; }).join('')}
+      ${(b.ignored || []).length ? `<details style="margin-top:22px"><summary>Écartées à l'import (${b.ignored.length}) — elles ne reviennent pas aux mises à jour</summary>
+        <ul>${b.ignored.map(x => `<li><span class="sid">${esc(x.id)}</span> ${esc(x.title || '')}${x.reason ? ` — <span class="faint">${esc(x.reason)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}`;
   }
   function viewStory(id, sid) {
     const p = projects.find(x => x.id === id);
@@ -1315,7 +1338,9 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
       <div class="row between" style="flex-wrap:wrap"><h1 class="page-title"><span class="sid" style="font-size:16px">${esc(s.id)}</span> ${esc(s.title || '(sans titre)')}</h1>
         <span class="pill tone-${st.tone}">${icon(st.ic, 'sm')}${esc(st.label)}</span></div>
       <div class="chips" style="margin:6px 0 4px"><span class="chip">${icon('layers', 'sm')} ${esc(modName(b, s.module))}</span>${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">priorité ${esc(s.priority)}</span>` : ''}${s.estimate ? `<span class="chip">${esc(s.estimate)} pts</span>` : ''}${s.sourceRef ? `<span class="chip">source : ${esc(s.sourceRef)}</span>` : ''}</div>
-      ${st.href ? `<div class="callout tone-sky">${icon(st.ic)}<div><b>Story démarrée : ${esc(st.label.toLowerCase())}.</b> <a href="${st.href}">Voir son parcours</a>${st.feature ? ` (branche <span class="mono">${esc(st.feature.branch)}</span>)` : ''}. Pour la reprendre : <code>${esc(P)}feature --resume ${esc(s.slug || featSlug((st.feature || {}).branch || ''))}</code>.</div></div>` : ''}
+      ${st.key === 'partial' ? `<div class="callout tone-amber">${icon('loader-circle')}<div><b>Faite en partie avant l'import</b>, dans ${st.linked.map(x => `<span class="mono">${esc(x)}</span>`).join(', ')}${st.href ? ` — <a href="${st.href}">voir cette feature</a>` : ''}. La commande ci-dessous complète l'existant : la spec part de ce qui est déjà fait et ne traite que ce qui manque.</div></div>` : ''}
+      ${st.href && st.key !== 'partial' ? `<div class="callout tone-sky">${icon(st.ic)}<div><b>Story démarrée : ${esc(st.label.toLowerCase())}.</b> <a href="${st.href}">Voir son parcours</a>${st.feature ? ` (branche <span class="mono">${esc(st.feature.branch)}</span>)` : ''}. Pour la reprendre : <code>${esc(P)}feature --resume ${esc(s.slug || featSlug((st.feature || {}).branch || ''))}</code>.</div></div>` : ''}
+      ${st.key === 'later' ? `<div class="callout tone-slate">${icon('circle')}<div><b>Hors version</b> (Won't) : prévue pour plus tard. Tu peux quand même la lancer ; Claude te demandera confirmation.</div></div>` : ''}
       ${st.key === 'removed' ? `<div class="callout tone-rose">${icon('triangle-alert')}<div><b>Story retirée du backlog</b> lors de la dernière mise à jour : elle n'est plus dans le fichier source.</div></div>` : ''}
       <div class="two-cols" style="margin-top:14px">
         <div>
@@ -1376,7 +1401,7 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
     ${projectTabs(p, 'suivi')}
     ${(() => { const all = projectFeatures(p), n = all.live.length + all.docs.length;
       // Stories du backlog pas encore démarrées : 9 au plus ici (priorité haute d'abord), le reste dans l'onglet Backlog.
-      const todo = ((p.backlog || {}).stories || []).filter(s => storyState(p, s).key === 'todo');
+      const todo = ((p.backlog || {}).stories || []).filter(s => ['todo', 'partial'].includes(storyState(p, s).key));
       const rank = s => ({ rose: 0, amber: 1, slate: 2 }[prioTone(s.priority)]);
       const shown = todo.slice().sort((a, c) => rank(a) - rank(c)).slice(0, 9);
       const featHtml = n ? `<h2 class="section">${icon('layout-grid')} Features du projet <span class="hint">· ${n} · clique sur une feature pour voir son parcours</span></h2>

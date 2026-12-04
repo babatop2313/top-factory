@@ -70,16 +70,18 @@ export CSV ou Markdown. Le script ne modifie jamais le fichier lu.
       "description": "", "criteria": ["5 prêts au plus", "durée 21 jours"],
       "priority": "haute", "estimate": "5", "dependsOn": ["US-01"],
       "scope": "both", "status": "à faire", "slug": "us-03-emprunter-un-livre",
-      "sourceRef": "Backlog!4", "notes": "" }
+      "sourceRef": "Backlog!4", "notes": "", "features": ["loan"] }
   ],
+  "ignored": [ { "id": "BIB-15", "title": "Inscrire un adhérent", "reason": "doublon de BIB-08" } ],
   "history": [ { "date": "2026-12-03", "action": "import", "file": "backlog.xlsx", "added": 3, "changed": 0, "removed": 0 } ]
 }
 ```
 - `id` : celui du fichier ; sans identifiant dans le fichier, `US-01`, `US-02`… dans l'ordre du fichier. **Un identifiant
   attribué ne change plus et n'est jamais réutilisé** (le tableau de bord et les branches s'y réfèrent).
 - `module` : identifiant `kebab-case` sans accents d'un module de `modules`.
-- `priority` : `haute`, `moyenne`, `basse` (MoSCoW : Must → haute, Should → moyenne, Could/Won't → basse) ; texte
-  d'origine gardé s'il ne se ramène à aucune.
+- `priority` : `haute`, `moyenne`, `basse` ou `hors version` (MoSCoW : Must → haute, Should → moyenne, Could → basse,
+  **Won't → hors version** : prévue pour plus tard, pas une simple priorité basse) ; texte d'origine gardé s'il ne se
+  ramène à aucune. Une story hors version n'est pas comptée « à faire » et ne se démarre qu'après confirmation.
 - `scope` : `both`, `back` ou `front` — **suggestion** de périmètre pour `/feature` (une story qui parle d'écran, de page,
   de bouton → `both` ; une story d'API, de batch, d'export, de règle de gestion sans interface → `back`). `""` si on ne
   sait pas.
@@ -91,7 +93,16 @@ export CSV ou Markdown. Le script ne modifie jamais le fichier lu.
   pas dans ce fichier, ce qui évite les conflits entre branches.
 - `sourceRef` : où la story se trouve dans le fichier (`Feuille!ligne`, ou le titre de section), pour que l'humain la
   retrouve.
-- `notes` : remarque de l'humain, jamais écrasée par une mise à jour.
+- `notes` : remarque de l'humain, jamais écrasée par une mise à jour (une note devenue fausse se corrige seulement avec
+  son accord, voir « Mettre à jour »).
+- `features` : slugs de features **déjà faites ou en cours sous un autre nom** (branche `feature/<slug>` ou
+  `docs/specs/<slug>-plan.md`) qui couvrent une partie de la story — par exemple une feature `loan` commencée avant
+  l'import, qui couvre « emprunter » et « rendre ». Une feature peut être reliée à plusieurs stories. Rempli seulement
+  avec l'accord de l'humain ; la story est alors « en partie faite » et `/feature --story` complète l'existant.
+- `ignored` : stories **écartées** par l'humain (doublon, contenu suspect, hors sujet), avec leur identifiant (ou leur
+  titre si elles n'en ont pas) et la raison. Elles ne sont pas importées et **ne reviennent pas** aux mises à jour
+  suivantes : une story écartée encore présente dans le fichier est seulement rappelée en une ligne. Une sous-tâche
+  recopiée dans la note d'une story n'a pas besoin d'y figurer.
 - JSON indenté (2 espaces), une story par objet, ordre du fichier : les différences restent lisibles dans Git.
 
 ## Mettre à jour
@@ -104,9 +115,17 @@ identifiant dans le fichier : par titre, et toute association incertaine est sou
   une story à part ;
 - **absente du fichier** → `retirée` (gardée pour la traçabilité) ; une story jamais démarrée peut être supprimée si
   l'humain le demande ;
+- **écartée** (`ignored`) et toujours dans le fichier → reste écartée, rappelée en une ligne ; l'humain peut la rétablir ;
+- **note devenue fausse** à cause d'un changement (par exemple un écart avec une règle métier qui disparaît) → propose
+  la correction de la note, appliquée seulement avec l'accord de l'humain ;
 - `history` reçoit une ligne (`action: "mise à jour"`, nombres d'ajouts, modifications, retraits) ; `source` est mis à
   jour (fichier, empreinte, date).
 Rien n'est écrit avant l'accord de l'humain sur la liste des différences.
+
+## Recouvrement avec ce qui existe
+À l'import comme à la mise à jour, compare les stories aux features du dépôt (branches `feature/*`, specs et plans de
+`docs/specs/`, modules du code) : une story déjà faite **en partie** sous un autre nom est proposée à relier (`features`),
+une story faite **entièrement** est proposée `livrée`. Rien n'est relié sans l'accord de l'humain.
 
 ## Lien avec `/feature`
 `/feature --story <id> [--back | --front] [précisions]` lit la story dans `backlog.json` : titre, « En tant que / je veux /
@@ -116,8 +135,12 @@ périmètre par défaut est `scope` (proposé, l'humain confirme). Le slug et la
 (`feature/<slug>`). Une story `retirée` ou `livrée` ne se démarre pas sans confirmation ; une dépendance non terminée
 est signalée avant de commencer.
 La spec commence par la ligne `> Story : <id> — <titre> (backlog, module <module>)`.
+Story **en partie faite** (`features`) : la spec et le plan de ces features sont lus d'abord ; la nouvelle spec ne
+traite que ce qui manque (et les écarts avec la story), en citant la spec existante ; la branche reste `feature/<slug>`
+de la story. Story **hors version** : confirmation demandée avant de commencer.
 
 ## Tableau de bord
-Onglet **Backlog** du projet : modules et stories, avec leur état (à faire, en cours, terminée, livrée, retirée), et une
+Onglet **Backlog** du projet : modules et stories, avec leur état (à faire, en partie faite, en cours, terminée, livrée,
+hors version, retirée) et les stories écartées, et une
 page par story avec la commande `/feature --story <id>` prête à copier (et la version complète, avec le texte de la
 story, pour une session sans le registre). Les stories à faire figurent aussi dans « Features du projet ».
