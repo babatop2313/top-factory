@@ -111,3 +111,27 @@ role_segments() {
 post_tool_context() {
   jq -n --arg msg "$1" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $msg}}'
 }
+
+# run_detached SCRIPT [ARG…] : lance un script bash du kit complètement détaché du hook appelant. Sous Windows (Git Bash),
+# un processus lancé en arrière-plan avec « & » hérite des descripteurs du hook et Claude Code attend sa fin (28 s
+# mesurées pour le tableau de bord) : il passe donc par PowerShell Start-Process, qui ne transmet aucun descripteur.
+# TOP_FACTORY_DETACH=classic revient au simple « & ».
+run_detached() {
+  case "${OSTYPE:-}" in
+    msys*|cygwin*)
+      if [ "${TOP_FACTORY_DETACH:-}" != "classic" ] && command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+        local exe a args=""
+        exe=$(cygpath -w "${BASH:-$(command -v bash)}" 2>/dev/null)
+        for a in "$@"; do
+          case "$a" in /*) a=$(cygpath -w "$a" 2>/dev/null || printf '%s' "$a") ;; esac
+          args="$args \"$a\""
+        done
+        if [ -n "$exe" ] && TF_EXE="$exe" TF_ARGS="${args# }" powershell.exe -NoProfile -NonInteractive -Command \
+             'Start-Process -WindowStyle Hidden -FilePath $env:TF_EXE -ArgumentList $env:TF_ARGS' </dev/null >/dev/null 2>&1; then
+          return 0
+        fi
+      fi ;;
+  esac
+  ( bash "$@" </dev/null >/dev/null 2>&1 & )
+}
+

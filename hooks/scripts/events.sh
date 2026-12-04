@@ -21,19 +21,20 @@ source "$(dirname "$0")/lib.sh"
 command -v jq >/dev/null 2>&1 || exit 0
 
 kind="${1:-}"
-input=$(cat | tr -d '\r')
+input=$(cat); input=${input//$'\r'/}
 root=$(project_root)
 [ -f "$root/.claude/factory.json" ] || exit 0       # projet sans factory : rien à suivre
 
 home="${TOP_FACTORY_HOME:-$HOME/.top-factory}"
 mkdir -p "$home/events" 2>/dev/null || exit 0
-name=$(basename "$root")
-pid="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '-')-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
+name=${root##*/}
+ck=$(printf '%s' "$root" | cksum); pid="${name//[^A-Za-z0-9._-]/-}-${ck%% *}"
 branch=$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
-j() { printf '%s' "$input" | jq -r "$1 // empty" 2>/dev/null | head -c 2000; }
+# Un seul programme par champ lu (sous Windows, chaque programme lancé coûte 30 à 50 ms) : chaîne <<<, troncature dans jq.
+j() { jq -r "($1 // empty) | if type == \"string\" then .[0:2000] else . end" <<< "$input" 2>/dev/null; }
 
 title=""; detail=""; ev=""; a=""; aid=""
-run="$home/run"; sid="$(j .session_id | tr -d '\n' | tr -c 'A-Za-z0-9._-' '-')"
+run="$home/run"; sid="$(j .session_id)"; sid="${sid//[^A-Za-z0-9._-]/-}"
 rel_path() {
   local f r; f="$(printf '%s' "$1" | tr '\\' '/')"; r="$(printf '%s' "$root" | tr '\\' '/')"
   command -v cygpath >/dev/null 2>&1 && [ -n "$f" ] && f="$(cygpath -u "$f" 2>/dev/null || printf '%s' "$f")"
@@ -159,7 +160,8 @@ case "$kind" in
   *) exit 0 ;;
 esac
 
-ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+TZ=UTC0 printf -v ts '%(%Y-%m-%dT%H:%M:%SZ)T' -1 2>/dev/null || ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+case "$ts" in 20*Z) ;; *) ts=$(date -u +%Y-%m-%dT%H:%M:%SZ) ;; esac
 file="$home/events/$pid.jsonl"
 jq -cn --arg ts "$ts" --arg k "$ev" --arg t "$title" --arg d "$detail" --arg b "$branch" --arg s "$(j .session_id)" \
   --arg ag "$a" --arg aid "$aid" --argjson files "${files_json:-null}" --arg nf "${nfiles:-}" \
@@ -169,7 +171,8 @@ jq -cn --arg ts "$ts" --arg k "$ev" --arg t "$title" --arg d "$detail" --arg b "
     + (if ($ag | startswith("cmd:")) then {command: ($ag | ltrimstr("cmd:"))} elif $ag != "" then {agent: $ag} else {} end)' \
   >> "$file" 2>/dev/null
 # Rétention : 1000 derniers événements par projet.
-if [ "$(wc -l < "$file" 2>/dev/null | tr -d ' ')" -gt 6000 ]; then
+# Taille du journal vérifiée une fois sur vingt environ : inutile de compter ses lignes à chaque événement.
+if [ $((RANDOM % 20)) -eq 0 ] && [ "$(wc -l < "$file" 2>/dev/null | tr -d ' ')" -gt 6000 ]; then
   tail -n 5000 "$file" > "$file.tmp" 2>/dev/null && mv "$file.tmp" "$file"
 fi
 
@@ -293,8 +296,8 @@ fi
 if [ "${TOP_FACTORY_DASHBOARD_SYNC:-0}" = "1" ]; then
   bash "$(dirname "$0")/dashboard.sh" >/dev/null 2>&1
 else
-  # Détaché de l'entrée standard du hook : sous Git Bash (Windows), un processus d'arrière-plan qui garde un descripteur
-  # du hook fait attendre Claude Code jusqu'à la fin de la génération (délai de 15 s dépassé).
-  ( bash "$(dirname "$0")/dashboard.sh" </dev/null >/dev/null 2>&1 & )
+  # Génération déjà en cours : elle recommencera une fois à la fin (dashboard.sh), rien à lancer ici.
+  if [ -d "$home/dashboard.lock" ]; then : > "$home/dashboard.pending" 2>/dev/null
+  else run_detached "$(dirname "$0")/dashboard.sh"; fi
 fi
 exit 0
