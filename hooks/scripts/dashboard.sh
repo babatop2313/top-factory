@@ -11,6 +11,10 @@
 # Icônes : Lucide (https://lucide.dev), licence ISC. Schémas : Mermaid (https://mermaid.js.org), licence MIT,
 # téléchargé une seule fois dans ~/.top-factory/vendor/ puis utilisé hors ligne.
 set -uo pipefail
+# Lancé sans terminal (par un hook) : les erreurs vont dans dashboard.log, sinon elles seraient perdues.
+if [ -z "${1:-}" ] && [ ! -t 2 ]; then
+  mkdir -p "${TOP_FACTORY_HOME:-$HOME/.top-factory}" 2>/dev/null && exec 2>>"${TOP_FACTORY_HOME:-$HOME/.top-factory}/dashboard.log"
+fi
 command -v jq >/dev/null 2>&1 || { echo "jq est requis pour le tableau de bord." >&2; exit 1; }
 source "$(dirname "$0")/lib.sh"
 

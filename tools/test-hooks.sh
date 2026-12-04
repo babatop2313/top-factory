@@ -652,6 +652,11 @@ ok '[ "$rc" = 0 ] && [ "$(cksum < "$D")" = "$before" ] && [ -f "$TOP_FACTORY_HOM
 touch -t 202001010000 "$TOP_FACTORY_HOME/dashboard.lock"
 bash "$H/dashboard.sh"
 ok '[ ! -d "$TOP_FACTORY_HOME/dashboard.lock" ] && [ ! -f "$TOP_FACTORY_HOME/dashboard.pending" ] && grep -q "généré en" "$TOP_FACTORY_HOME/dashboard.log"' "tableau de bord : verrou abandonné repris, durée notée dans le journal"
+# v4.9.3 : un verrou abandonné ne bloque plus les générations lancées par le hook (lancement en arrière-plan).
+mkdir -p "$TOP_FACTORY_HOME/dashboard.lock"; touch -t 202001010000 "$TOP_FACTORY_HOME/dashboard.lock"; : > "$TOP_FACTORY_HOME/dashboard.log"
+printf '%s' '{"prompt":"bonjour"}' | TOP_FACTORY_DASHBOARD_SYNC=0 bash "$H/events.sh" prompt
+w=0; while [ "$w" -lt 30 ] && ! grep -q "généré en" "$TOP_FACTORY_HOME/dashboard.log"; do sleep 1; w=$((w + 1)); done
+ok 'grep -q "généré en" "$TOP_FACTORY_HOME/dashboard.log" && [ ! -d "$TOP_FACTORY_HOME/dashboard.lock" ]' "hook : verrou abandonné → génération relancée quand même"
 # v4.9 : backlog importé (docs/backlog/backlog.json), textes tronqués, champs inconnus ignorés, contenu échappé.
 mkdir -p "$T/docs/backlog"
 printf '%s' '{"version":1,"title":"Backlog <b>","source":{"file":"b.xlsx","format":"xlsx","sha256":"abc"},"modules":[{"id":"prets","name":"Prêts"}],"stories":[{"id":"US-03","module":"prets","title":"Emprunter</script><script>alert(1)","criteria":"5 prêts max\ndurée 21 jours","priority":"haute","estimate":5,"slug":"us-03-emprunter","owner":"jean.dupont@example.com"},{"title":"sans id"}]}' > "$T/docs/backlog/backlog.json"
