@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.9.2 — Backlog : références au fichier qui ne vieillissent pas
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- `sourceRef` (feuille et ligne de la story) est recalculé à chaque mise à jour : les lignes bougent d'une version du
+  fichier à l'autre. Constaté sur Bibliothèque : la ligne 18 de la v1 (une sous-tâche) est BIB-15 dans la v2.
+- Les notes ne citent plus de numéro de ligne ou de cellule, seulement des identifiants de story ou le contenu.
+
 ## v4.9.1 — Backlog : ce que le test sur Bibliothèque a montré
 Mettre à jour le plugin ; rien à faire dans les projets (les champs ajoutés à `backlog.json` sont facultatifs).
 
