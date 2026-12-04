@@ -668,6 +668,7 @@ printf '%s' '{"version":1,"modules":[],"stories":[{"id":"BIB-04","title":"Emprun
 bash "$H/dashboard.sh"
 ok '[ "$(BL | jq -c ".stories[0].features")" = "[\"loan\",\"x\"]" ] && [ "$(BL | jq -r ".ignored | length")" = 1 ] && [ "$(BL | jq -r ".ignored[0].reason")" = "doublon de BIB-08" ]' "backlog : features reliées et stories écartées lues"
 ok 'grep -q "En partie faite" "$D" && grep -q "Hors version" "$D" && grep -q "Écartées à l" "$D"' "backlog : états « en partie faite » et « hors version », liste des écartées"
+ok 'grep -q "details class=\"fold\"" "$D" && grep -q "tf-folds" "$D" && grep -q ":features\`" "$D" && grep -q ":todo\`" "$D"' "suivi : features du projet et stories à faire repliables (fermées par défaut)"
 ok 'grep -q "function viewStory" "$D" && grep -q "feature --story" "$D"' "backlog : page d'une story avec sa commande /feature --story"
 printf 'pas du json' > "$T/docs/backlog/backlog.json"
 bash "$H/dashboard.sh" 2> "$T/err"; rc=$?
