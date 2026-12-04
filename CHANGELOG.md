@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.9.3 — Tableau de bord : plus de blocage après une génération interrompue, sections repliables
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- Un verrou laissé par une génération interrompue (fenêtre fermée, poste mis en veille) empêchait le hook de relancer
+  le tableau de bord : il ne se mettait plus à jour. Au-delà de 5 minutes, le verrou est ignoré et repris.
+- Lancé par un hook, le tableau de bord écrit ses erreurs dans `~/.top-factory/dashboard.log` au lieu de les perdre.
+- **Suivi d'un projet** : « Features du projet » et « À faire — backlog » sont repliables et **repliées par défaut**
+  (titre et nombre toujours visibles) ; ce que tu ouvres reste ouvert, y compris après l'actualisation automatique.
+
 ## v4.9.2 — Hooks rapides sous Windows ; backlog : références qui ne vieillissent pas
 Mettre à jour le plugin ; rien à faire dans les projets.
 
