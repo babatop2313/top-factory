@@ -293,6 +293,8 @@ fi
 if [ "${TOP_FACTORY_DASHBOARD_SYNC:-0}" = "1" ]; then
   bash "$(dirname "$0")/dashboard.sh" >/dev/null 2>&1
 else
-  ( bash "$(dirname "$0")/dashboard.sh" >/dev/null 2>&1 & )
+  # Détaché de l'entrée standard du hook : sous Git Bash (Windows), un processus d'arrière-plan qui garde un descripteur
+  # du hook fait attendre Claude Code jusqu'à la fin de la génération (délai de 15 s dépassé).
+  ( bash "$(dirname "$0")/dashboard.sh" </dev/null >/dev/null 2>&1 & )
 fi
 exit 0

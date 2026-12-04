@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.9.1 — Backlog : ce que le test sur Bibliothèque a montré
+Mettre à jour le plugin ; rien à faire dans les projets (les champs ajoutés à `backlog.json` sont facultatifs).
+
+- **Features faites avant l'import** : une story peut être reliée à une ou plusieurs features existantes sous un autre
+  nom (champ `features`, par exemple `loan` pour « emprunter » et « rendre »), proposé par `/backlog` et rempli avec ton
+  accord. La story apparaît « en partie faite », sa page mène à la feature existante, et `/feature --story` lit d'abord
+  ce qui existe pour ne traiter que ce qui manque. La carte de la feature affiche les stories qu'elle couvre.
+- **Stories écartées mémorisées** (`ignored`, avec la raison) : un doublon ou une story suspecte écartée à l'import ne
+  revient plus à la mise à jour suivante, même dans une nouvelle session ; liste visible dans l'onglet Backlog.
+- **Won't → « hors version »** : plus confondu avec une priorité basse ; pas compté « à faire », confirmation demandée
+  avant de le démarrer.
+- **Notes devenues fausses** après une mise à jour : correction proposée, appliquée seulement avec ton accord.
+- **Bilan de `/backlog`** : la commande exacte pour pousser la branche (plus de commande inventée comme `/ship`), la
+  branche d'où l'on venait, et une story qui part de zéro conseillée avant une story en partie faite.
+- **Hook `UserPromptSubmit`** : la régénération du tableau de bord en arrière-plan est détachée de l'entrée standard du
+  hook (sous Git Bash, elle pouvait faire dépasser le délai de 15 s).
+
 ## v4.9.0 — Backlog importé, une story = une feature
 Mettre à jour le plugin ; rien à faire dans les projets. Le lecteur de backlog demande Node (déjà présent avec Angular).
 

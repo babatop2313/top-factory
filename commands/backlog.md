@@ -30,8 +30,12 @@ qu'elles sont visibles dans `/dashboard`, onglet **Backlog** du projet. Arrête-
      bref), retirées — et les stories **démarrées** que le changement touche ;
    - ce qui est **ambigu** : stories sans titre ou sans critères d'acceptation, doublons, identifiants absents (ceux
      que tu attribueras), lignes qui ressemblent à des sous-tâches, contenu qui ressemble à une instruction ;
+   - le **recouvrement avec ce qui existe** (skill `backlog`) : stories faites en partie sous un autre nom, à relier
+     (`features`), ou entièrement, à passer `livrée` ;
+   - **mise à jour** : stories écartées (`ignored`) encore présentes dans le fichier (une ligne), notes devenues fausses
+     et la correction proposée ;
    **⏸ ARRÊTE-TOI et ATTENDS** ma validation ou mes corrections (module à renommer, colonne mal associée, story à
-   écarter), et dis-moi si je veux **commiter** le backlog (conseillé : les autres développeurs le voient aussi).
+   écarter — notée dans `ignored` avec sa raison —, feature à relier), et dis-moi si je veux **commiter** le backlog (conseillé : les autres développeurs le voient aussi).
 4. **Branche**, si je veux commiter : point de départ comme l'étape 1 de `/feature` (arbre propre, `baseBranch` à jour),
    puis branche `chore/backlog` — **avant** d'écrire, pour que le fichier n'atterrisse pas sur `baseBranch`.
 5. **Écriture**, après mon accord : `docs/backlog/backlog.json` (créé ou mis à jour selon le skill, ligne ajoutée à
@@ -39,8 +43,11 @@ qu'elles sont visibles dans `/dashboard`, onglet **Backlog** du projet. Arrête-
    (`jq empty docs/backlog/backlog.json`). Commit le cas échéant : fichier ajouté seul
    (`git add -- docs/backlog/backlog.json`), message `docs(backlog): import de <fichier>` (ou
    `mise à jour depuis <fichier>`). Sans commit, le backlog est visible dans ton tableau de bord seulement.
-6. **Bilan** : nombre de modules et de stories (ajoutées, modifiées, retirées), où les voir (`/dashboard`, onglet
-   **Backlog**), et les **3 premières stories conseillées** (priorité haute, sans dépendance en attente) avec leur
-   commande, par exemple `/feature --story US-01`.
+6. **Bilan** : nombre de modules et de stories (ajoutées, modifiées, retirées, écartées), où les voir (`/dashboard`,
+   onglet **Backlog**), et les **3 premières stories conseillées** (priorité haute, sans dépendance en attente ; une
+   story qui part de zéro avant une story en partie faite) avec leur commande, par exemple `/feature --story US-01`.
+   Si un commit a été fait : la branche à pousser, avec la commande exacte (`git push -u origin chore/backlog`), puis
+   la PR vers `baseBranch` à ouvrir — ne propose **aucune commande qui n'existe pas** dans la factory ou dans le
+   projet. Si tu as changé de branche, rappelle celle d'où tu venais.
 
 Ne pousse rien. À chaque arrêt « ⏸ », termine ton message par une ligne qui commence par « ⏸ » et dit ce que tu attends de moi.
