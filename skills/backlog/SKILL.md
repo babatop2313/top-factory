@@ -92,9 +92,12 @@ export CSV ou Markdown. Le script ne modifie jamais le fichier lu.
   `docs/specs/<slug>-plan.md` et son Avancement — et n'est **jamais** recopié dans `backlog.json` : `/feature` n'écrit
   pas dans ce fichier, ce qui évite les conflits entre branches.
 - `sourceRef` : où la story se trouve dans le fichier (`Feuille!ligne`, ou le titre de section), pour que l'humain la
-  retrouve.
+  retrouve. **Recalculé à chaque mise à jour** (les lignes bougent d'une version du fichier à l'autre), sans compter
+  comme une modification de la story.
 - `notes` : remarque de l'humain, jamais écrasée par une mise à jour (une note devenue fausse se corrige seulement avec
-  son accord, voir « Mettre à jour »).
+  son accord, voir « Mettre à jour »). Une note ne cite **jamais** de numéro de ligne ni de cellule du fichier (ils
+  changent à la version suivante) : elle cite un identifiant de story ou le contenu (« sous-tâche reprise de l'import
+  du 2026-12-03 : écrire le test du calcul de retard »).
 - `features` : slugs de features **déjà faites ou en cours sous un autre nom** (branche `feature/<slug>` ou
   `docs/specs/<slug>-plan.md`) qui couvrent une partie de la story — par exemple une feature `loan` commencée avant
   l'import, qui couvre « emprunter » et « rendre ». Une feature peut être reliée à plusieurs stories. Rempli seulement

@@ -54,6 +54,7 @@ fetch_mermaid() {
   return 1
 }
 
+mode_arg="${1:-}"   # gardé à part : les aides plus bas réutilisent les paramètres positionnels
 case "${1:-}" in
   --path) echo "$out"; exit 0 ;;
   --vendor) fetch_mermaid; exit $? ;;
@@ -71,94 +72,137 @@ esac
 if [ ! -f "$mfile" ] && [ "${TOP_FACTORY_VENDOR:-on}" != "off" ] && \
    { [ ! -f "$home/.vendor-try" ] || [ -n "$(find "$home/.vendor-try" -mtime +0 2>/dev/null)" ]; }; then
   touch "$home/.vendor-try" 2>/dev/null
-  ( bash "$0" --vendor >/dev/null 2>&1 & )
+  run_detached "$0" --vendor
 fi
 mermaid_rel=""; [ -f "$mfile" ] && mermaid_rel="vendor/mermaid-$MERMAID_VERSION.min.js"
 
 # Les données passent par des fichiers, jamais par la ligne de commande : sous Windows, une ligne de commande est
 # limitée à 32 000 caractères environ (sous Linux, 128 Ko par argument), ce qu'atteignent vite les specs et maquettes.
-work=$(mktemp -d "$home/.gen.XXXXXX") || exit 1
-trap 'rm -rf "$work"' EXIT
+# Une seule génération à la fois : une demande qui arrive pendant une génération la fait recommencer une fois à la fin
+# (dashboard.pending) au lieu d'en lancer une seconde. Un verrou de plus de 5 minutes est abandonné (génération tuée).
+lock="$home/dashboard.lock"
+# --open (commande /dashboard) attend la fin de la génération en cours plutôt que de rendre la main sans page à jour.
+if [ "$mode_arg" = "--open" ]; then w=0; while [ -d "$lock" ] && [ "$w" -lt 90 ]; do sleep 1; w=$((w + 1)); done; fi
+if ! mkdir "$lock" 2>/dev/null; then
+  if [ -n "$(find "$lock" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then rm -rf "$lock"; mkdir "$lock" 2>/dev/null || exit 0
+  else : > "$home/dashboard.pending"; exit 0; fi
+fi
+rm -f "$home/dashboard.pending"
+work=$(mktemp -d "$home/.gen.XXXXXX") || { rmdir "$lock"; exit 1; }
+trap 'rm -rf "$work"; rmdir "$lock" 2>/dev/null' EXIT
 log="$home/dashboard.log"
 [ -f "$log" ] && [ "$(wc -c < "$log" | tr -d ' ')" -gt 100000 ] && tail -c 20000 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
 : > "$work/projects.jsonl"
 
+# Sous Windows (Git Bash), lancer un programme coûte 30 à 50 ms : la génération en lançait près de 600 (28 s mesurées
+# sur un vrai projet). D'où ces aides qui traitent tous les fichiers d'un coup, et aucun date, basename, wc par fichier.
+prof() { [ -n "${TOP_FACTORY_PROFILE:-}" ] && printf '%s %s\n' "${EPOCHREALTIME:-$SECONDS}" "$1" >&2; return 0; }
+# mtimes FICHIER… → « époque<TAB>chemin » par fichier existant (GNU stat, sinon stat BSD de macOS).
+if stat -c %Y / >/dev/null 2>&1; then stat_fmt=(-c $'%Y\t%n'); else stat_fmt=(-f $'%m\t%N'); fi
+mtimes() {
+  [ "$#" -gt 0 ] || return 0
+  stat "${stat_fmt[@]}" -- "$@" 2>/dev/null || true
+}
+# read_files SORTIE FICHIER… → objet JSON {chemin: contenu}, tous les fichiers lus par un seul jq (--rawfile par fichier ;
+# jq -R sur plusieurs fichiers les mettrait bout à bout). Le contenu est tronqué plus tard, dans jq.
+read_files() {
+  local o="$1" i=0 f sep="" filt="{"; shift
+  if [ "$#" -eq 0 ]; then echo '{}' > "$o"; return; fi
+  local args=()
+  for f in "$@"; do
+    args+=(--arg "p$i" "$f" --rawfile "f$i" "$f"); filt="$filt$sep(\$p$i): \$f$i"; sep=", "; i=$((i + 1))
+  done
+  jq -n "${args[@]}" "$filt}" > "$o" 2>>"$log" || echo '{}' > "$o"
+}
+md_files() { local d="$1" f; for f in "$d"/*.md; do [ -f "$f" ] && printf '%s\n' "$f"; done; }
+
+mtimes_from() { local l="$1" f; set --; while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done < "$l"; mtimes "$@"; }
+# Documents d'un projet ($p) : dates des specs et contrats d'API, puis contenu des documents lisibles dans la page.
+collect_docs() {
+  # Dates de toutes les specs et de tous les contrats d'API en un seul appel.
+  md_files "$p/docs/specs" > "$work/specs.lst"; md_files "$p/docs/api" > "$work/api.lst"
+  mtimes_from "$work/specs.lst" > "$work/specs.mt"; mtimes_from "$work/api.lst" > "$work/api.mt"
+  sort -t$'\t' -k1,1nr -k2,2r "$work/specs.mt" | head -20 > "$work/specs.top"
+  sort -t$'\t' -k1,1nr -k2,2r "$work/api.mt" | head -10 > "$work/api.top"
+  jq -Rcs 'split("\n") | map(select(length > 0) | split("\t") | {name: (.[1] | split("/") | last), mtime: (.[0] | tonumber)})' \
+    "$work/specs.top" > "$work/specs.json" 2>>"$log" || echo '[]' > "$work/specs.json"
+  # Documents lisibles dans la page : schéma d'architecture, 20 specs et plans, 10 contrats d'API les plus récents,
+  # puis CLAUDE.md (200 Ko maximum chacun).
+  { [ -f "$p/docs/architecture/overview.md" ] && echo "$p/docs/architecture/overview.md"
+    cut -f2- "$work/specs.top"; cut -f2- "$work/api.top"
+    for c in CLAUDE.md claude.md; do [ -f "$p/$c" ] && { echo "$p/$c"; break; }; done; } > "$work/list.txt"
+  local f w; set --; while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done < "$work/list.txt"
+  if [ "$#" -gt 0 ]; then
+    mtimes "$@" > "$work/list.mt"
+    if command -v cygpath >/dev/null 2>&1; then cygpath -m "$@" > "$work/list.win" 2>/dev/null || printf '%s\n' "$@" > "$work/list.win"
+    else printf '%s\n' "$@" > "$work/list.win"; fi
+    read_files "$work/list.json" "$@"
+    # Une ligne par document : chemin, chemin pour le lien file://, chemin relatif au projet.
+    : > "$work/list.tsv"
+    exec 3< "$work/list.win"
+    for f in "$@"; do IFS= read -r w <&3 || w="$f"; printf '%s\t%s\t%s\n' "$f" "$w" "${f#"$p"/}" >> "$work/list.tsv"; done
+    exec 3<&-
+    jq -n --rawfile l "$work/list.tsv" --rawfile mt "$work/list.mt" --slurpfile c "$work/list.json" '
+      ($mt | split("\n") | map(select(length > 0) | split("\t") | {key: .[1], value: (.[0] | tonumber)}) | from_entries) as $m
+      | [$l | split("\n")[] | select(length > 0) | split("\t") as [$f, $w, $rel]
+         | (($c[0][$f] // "")) as $t
+         | {name: ($f | split("/") | last), rel: $rel,
+            url: ("file://" + (if ($w | startswith("/")) then "" else "/" end) + ($w | gsub(" "; "%20"))),
+            mtime: ($m[$f] // 0), content: $t[0:200000], truncated: (($t | length) > 200000)}]' \
+      > "$work/docs.json" 2>>"$log" || echo '[]' > "$work/docs.json"
+  fi
+}
+# Design d'un projet ($p) : registre, design system, fiches, maquettes et propositions.
+collect_design() {
+  # Design : registre docs/design/design.json, design system, fiches et maquettes des écrans (un seul jq pour les lire).
+  dj="$p/docs/design/design.json"
+  if [ -f "$dj" ] && jq -c '{designSystem: (.designSystem // null), screens: [(.screens // [])[] | objects]}' "$dj" > "$work/design.json" 2>/dev/null; then
+    # Fichiers à joindre : « écran (ou -)<TAB>champ<TAB>chemin relatif<TAB>limite ».
+    jq -r '(.screens[:60] | to_entries[] | .key as $k | .value as $s
+             | ((["spec", 150000], ["mockup", 400000]) as [$f, $lim] | ($s[$f] | strings) as $r | "\($k)\t\($f)Content\t\($r)\t\($lim)"),
+               (($s.proposal.mockup? | strings) as $r | "\($k)\tproposalContent\t\($r)\t400000")),
+           ((.designSystem.proposal.spec? | strings) as $r | "-\tdesignSystemProposalDoc\t\($r)\t150000")' \
+      "$work/design.json" > "$work/dfiles.tsv" 2>/dev/null || : > "$work/dfiles.tsv"
+    [ -f "$p/docs/design/design-system.md" ] && printf '%s\t%s\t%s\t%s\n' - designSystemDoc design-system.md 150000 >> "$work/dfiles.tsv"
+    local k fld rel lim f; : > "$work/dmap.tsv"; set --
+    while IFS=$'\t' read -r k fld rel lim; do
+      case "$rel" in ''|/*|*..*) continue ;; esac
+      f="$p/docs/design/$rel"; [ -f "$f" ] || continue
+      printf '%s\t%s\t%s\t%s\n' "$k" "$fld" "$f" "$lim" >> "$work/dmap.tsv"; set -- "$@" "$f"
+    done < "$work/dfiles.tsv"
+    if [ "$#" -gt 0 ]; then
+      read_files "$work/dc.json" "$@"
+      jq -c --rawfile m "$work/dmap.tsv" --slurpfile c "$work/dc.json" '
+        reduce ($m | split("\n")[] | select(length > 0) | split("\t")) as [$k, $fld, $f, $lim] (.;
+          (($c[0][$f] // "")[0:($lim | tonumber)]) as $t
+          | if $k == "-" then .[$fld] = $t else .screens[($k | tonumber)][$fld] = $t end)' \
+        "$work/design.json" > "$work/d2" 2>>"$log" && mv "$work/d2" "$work/design.json"
+    fi
+  else
+    echo 'null' > "$work/design.json"
+  fi
+}
+
 # --- Projets : registre + 300 derniers événements + specs + documents + design + Git ---
-for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
-  p=$(jq -r --arg id "$id" '.[$id].path' "$reg")
+jq -r 'to_entries[] | "\(.key)\t\(.value.path // "")"' "$reg" 2>/dev/null | tr -d '\r' > "$work/reg.tsv"
+while IFS=$'\t' read -r id p; do
+  [ -n "$id" ] || continue
+  prof "projet $id"
   echo '[]' > "$work/ev.json"
   if [ -f "$home/events/$id.jsonl" ]; then
     tail -n 2500 "$home/events/$id.jsonl" | jq -cs '[.[] | objects]' > "$work/ev.json" 2>/dev/null || echo '[]' > "$work/ev.json"
   fi
   exists=false; br=""; last=""
-  echo '[]' > "$work/specs.json"; : > "$work/docs.jsonl"; echo 'null' > "$work/design.json"
+  echo '[]' > "$work/specs.json"; echo '[]' > "$work/docs.json"; echo 'null' > "$work/design.json"
   if [ -d "$p" ]; then
     exists=true
     br=$(git -C "$p" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
     last=$(git -C "$p" log -1 --format='%s|%cI' 2>/dev/null | cut -c1-200 || true)
-    if [ -d "$p/docs/specs" ]; then
-      for f in "$p"/docs/specs/*.md; do
-        [ -f "$f" ] || continue
-        printf '%s\t%s\n' "$(basename "$f")" "$(date -r "$f" +%s 2>/dev/null || echo 0)"
-      done | sort -t"$(printf '\t')" -k2 -nr | head -20 \
-        | jq -Rcs 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], mtime: (.[1] | tonumber)})' > "$work/specs.json"
-    fi
-    # Documents lisibles dans la page : schéma d'architecture, 20 specs et plans, 10 contrats d'API les plus récents,
-    # puis CLAUDE.md (200 Ko maximum chacun).
-    { [ -f "$p/docs/architecture/overview.md" ] && echo "$p/docs/architecture/overview.md"
-      for f in "$p"/docs/specs/*.md; do [ -f "$f" ] && printf '%s\t%s\n' "$(date -r "$f" +%s 2>/dev/null || echo 0)" "$f"; done \
-        | sort -nr | head -20 | cut -f2-
-      for f in "$p"/docs/api/*.md; do [ -f "$f" ] && printf '%s\t%s\n' "$(date -r "$f" +%s 2>/dev/null || echo 0)" "$f"; done \
-        | sort -nr | head -10 | cut -f2-
-      for c in CLAUDE.md claude.md; do [ -f "$p/$c" ] && { echo "$p/$c"; break; }; done; } > "$work/list.txt"
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      if command -v cygpath >/dev/null 2>&1; then url="file:///$(cygpath -m "$f")"; else url="file://$f"; fi
-      url=$(printf '%s' "$url" | sed 's/ /%20/g')
-      head -c 200000 "$f" > "$work/doc"
-      big=false; [ "$(wc -c < "$f" | tr -d ' ')" -gt 200000 ] && big=true
-      jq -cn --arg n "$(basename "$f")" --arg rel "${f#"$p"/}" --arg url "$url" \
-            --argjson m "$(date -r "$f" +%s 2>/dev/null || echo 0)" --rawfile c "$work/doc" --argjson big "$big" \
-         '{name: $n, rel: $rel, url: $url, mtime: $m, content: $c, truncated: $big}' >> "$work/docs.jsonl" 2>>"$log"
-    done < "$work/list.txt"
-    # Design : registre docs/design/design.json, design system, fiches et maquettes des écrans.
-    dj="$p/docs/design/design.json"
-    if [ -f "$dj" ] && jq -e 'type == "object"' "$dj" >/dev/null 2>&1; then
-      jq -c '{designSystem: (.designSystem // null), screens: [(.screens // [])[] | objects]}' "$dj" > "$work/design.json"
-      if [ -f "$p/docs/design/design-system.md" ]; then
-        head -c 150000 "$p/docs/design/design-system.md" > "$work/doc"
-        jq -c --rawfile c "$work/doc" '.designSystemDoc = $c' "$work/design.json" > "$work/d2" && mv "$work/d2" "$work/design.json"
-      fi
-      n=$(jq '.screens | length' "$work/design.json")
-      k=0
-      while [ "$k" -lt "$n" ] && [ "$k" -lt 60 ]; do
-        for kind in spec mockup; do
-          rel=$(jq -r --argjson k "$k" --arg f "$kind" '.screens[$k][$f] // empty' "$work/design.json")
-          case "$rel" in ''|/*|*..*) continue ;; esac
-          f="$p/docs/design/$rel"; [ -f "$f" ] || continue
-          lim=150000; [ "$kind" = mockup ] && lim=400000
-          head -c "$lim" "$f" > "$work/doc"
-          jq -c --argjson k "$k" --arg f "${kind}Content" --rawfile c "$work/doc" '.screens[$k][$f] = $c' "$work/design.json" > "$work/d2" \
-            && mv "$work/d2" "$work/design.json"
-        done
-        # Proposition critique à comparer (contrôle qualité) : maquette proposée à côté de l'actuelle.
-        rel=$(jq -r --argjson k "$k" '.screens[$k].proposal.mockup // empty' "$work/design.json")
-        case "$rel" in ''|/*|*..*) ;; *)
-          if [ -f "$p/docs/design/$rel" ]; then
-            head -c 400000 "$p/docs/design/$rel" > "$work/doc"
-            jq -c --argjson k "$k" --rawfile c "$work/doc" '.screens[$k].proposalContent = $c' "$work/design.json" > "$work/d2" && mv "$work/d2" "$work/design.json"
-          fi ;;
-        esac
-        k=$((k + 1))
-      done
-      rel=$(jq -r '.designSystem.proposal.spec // empty' "$work/design.json")
-      case "$rel" in ''|/*|*..*) ;; *)
-        if [ -f "$p/docs/design/$rel" ]; then
-          head -c 150000 "$p/docs/design/$rel" > "$work/doc"
-          jq -c --rawfile c "$work/doc" '.designSystemProposalDoc = $c' "$work/design.json" > "$work/d2" && mv "$work/d2" "$work/design.json"
-        fi ;;
-      esac
-    fi
+    prof "  git"
+    collect_docs
+    prof "  documents"
+    collect_design
+    prof "  design"
   fi
   # Backlog : docs/backlog/backlog.json (/backlog) — modules et stories, textes tronqués, 1 000 stories au plus.
   echo 'null' > "$work/backlog.json"
@@ -187,24 +231,31 @@ for id in $(jq -r 'keys[]' "$reg" 2>/dev/null); do
       [ -n "$sync" ] && jq -c --arg s "$sync" '. + {syncLink: $s}' "$work/dtool.json" > "$work/d2" 2>/dev/null && mv "$work/d2" "$work/dtool.json"
     fi
   fi
-  jq -s '.' "$work/docs.jsonl" > "$work/docs.json" 2>>"$log" || echo '[]' > "$work/docs.json"
   jq -cn --arg id "$id" --slurpfile r "$reg" --slurpfile ev "$work/ev.json" --slurpfile specs "$work/specs.json" \
         --slurpfile docs "$work/docs.json" --slurpfile design "$work/design.json" --slurpfile dtool "$work/dtool.json" --slurpfile backlog "$work/backlog.json" \
         --argjson exists "$exists" --arg br "$br" --arg last "$last" \
     '$r[0][$id] + {id: $id, exists: $exists, branch: $br, lastCommit: $last,
                    specs: $specs[0], docs: $docs[0], design: $design[0], designTool: $dtool[0], backlog: $backlog[0], events: $ev[0]}' >> "$work/projects.jsonl" 2>>"$log" \
     || echo "$(date -u +%FT%TZ) projet $id ignoré (données illisibles)" >> "$log"
-done
+  prof "  fin"
+done < "$work/reg.tsv"
 jq -s '.' "$work/projects.jsonl" > "$work/projects.json"
 
 # --- Documentation : commandes et agents lus dans le kit (toujours à jour) ---
 kit=$(kit_root)
-front() { awk -v k="$2" 'NR==1 && /^---/ {f=1; next} f && /^---/ {exit} f && index($0, k ":") == 1 {sub("^" k ":[[:space:]]*", ""); print; exit}' "$1" | tr -d '\r'; }
+# Description et argument-hint de toutes les commandes (ou de tous les agents) en un seul awk.
 docs_list() {
-  for f in "$kit/$1"/*.md; do
-    [ -f "$f" ] || continue
-    printf '%s\t%s\t%s\n' "$(basename "$f" .md)" "$(front "$f" description)" "$(front "$f" argument-hint)"
-  done | jq -Rcs 'split("\n") | map(select(length > 0) | split("\t")
+  local dir="$1" f; set --; for f in "$kit/$dir"/*.md; do [ -f "$f" ] && set -- "$@" "$f"; done
+  [ "$#" -gt 0 ] || { echo '[]'; return; }
+  awk 'function out() { if (name != "") printf "%s\t%s\t%s\n", name, d, h }
+       FNR == 1 { out(); name = FILENAME; sub(/.*\//, "", name); sub(/\.md$/, "", name); d = ""; h = ""; fm = 0 }
+       { sub(/\r$/, "") }
+       FNR == 1 && /^---/ { fm = 1; next }
+       fm && /^---/ { fm = 0; next }
+       fm && index($0, "description:") == 1 && d == "" { d = $0; sub(/^description:[[:space:]]*/, "", d) }
+       fm && index($0, "argument-hint:") == 1 && h == "" { h = $0; sub(/^argument-hint:[[:space:]]*/, "", h) }
+       END { out() }' "$@" \
+  | jq -Rcs 'split("\n") | map(select(length > 0) | split("\t")
          | {name: .[0], description: ((.[1] // "") | gsub("^\"|\"$"; "")), hint: ((.[2] // "") | gsub("^\"|\"$"; ""))})'
 }
 docs_list commands > "$work/commands.json"
@@ -1732,13 +1783,21 @@ const ICONS = {"layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx
 </html>
 TF_HTML_END
 } > "$tmp" && mv "$tmp" "$out"
+# Durée de la génération (pour le diagnostic sous Windows), sans lancer de programme.
+printf -v now '%(%Y-%m-%dT%H:%M:%S)T' -1 2>/dev/null || now=""
+printf '%s généré en %ss\n' "$now" "$SECONDS" >> "$log"
 
-if [ "${1:-}" = "--open" ]; then
+if [ "$mode_arg" = "--open" ]; then
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) cmd.exe //c start "" "$(cygpath -w "$out" 2>/dev/null || echo "$out")" >/dev/null 2>&1 ;;
     Darwin) open "$out" ;;
     *) command -v xdg-open >/dev/null 2>&1 && xdg-open "$out" >/dev/null 2>&1 ;;
   esac
   echo "$out"
+fi
+# Demande arrivée pendant la génération : une génération de plus, avec les dernières données.
+if [ -f "$home/dashboard.pending" ]; then
+  rm -rf "$work"; rmdir "$lock" 2>/dev/null; trap - EXIT
+  exec bash "$0"
 fi
 exit 0

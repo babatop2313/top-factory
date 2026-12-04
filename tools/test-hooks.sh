@@ -638,6 +638,20 @@ ok '[ "$(DJ | jq -r --arg n "$(basename "$T")" "[.projects[] | select(.name == \
 rm -rf "$T/docs/design"
 rm -rf "$T/docs/architecture" "$T/docs/api" "$TOP_FACTORY_HOME/vendor"
 mv "$T/stack.bak" "$T/.claude/stack.json"; rm -rf "$T/.design-sync"
+# v4.9.3 : génération en lot (un seul jq pour tous les documents) — fichier sans fin de ligne et fichier vide ne
+# débordent pas sur le suivant ; une seule génération à la fois (verrou), une demande pendant la génération la relance.
+mkdir -p "$T/docs/specs"
+printf 'sans fin de ligne' > "$T/docs/specs/zz-a.md"; : > "$T/docs/specs/zz-b.md"; printf '# Suivant\n' > "$T/docs/specs/zz-c.md"
+bash "$H/dashboard.sh"
+DOC() { DJ | jq -r --arg n "$(basename "$T")" --arg f "$1" "[.projects[] | select(.name == \$n)][0].docs[] | select(.name == \$f) | .content"; }
+ok '[ "$(DOC zz-a.md)" = "sans fin de ligne" ] && [ -z "$(DOC zz-b.md)" ] && [ "$(DOC zz-c.md)" = "# Suivant" ]' "tableau de bord : documents lus en un seul appel, sans débordement entre fichiers"
+rm -f "$T"/docs/specs/zz-*.md
+before=$(cksum < "$D"); mkdir "$TOP_FACTORY_HOME/dashboard.lock"
+bash "$H/dashboard.sh"; rc=$?
+ok '[ "$rc" = 0 ] && [ "$(cksum < "$D")" = "$before" ] && [ -f "$TOP_FACTORY_HOME/dashboard.pending" ]' "tableau de bord : génération en cours → demande notée, pas de seconde génération"
+touch -t 202001010000 "$TOP_FACTORY_HOME/dashboard.lock"
+bash "$H/dashboard.sh"
+ok '[ ! -d "$TOP_FACTORY_HOME/dashboard.lock" ] && [ ! -f "$TOP_FACTORY_HOME/dashboard.pending" ] && grep -q "généré en" "$TOP_FACTORY_HOME/dashboard.log"' "tableau de bord : verrou abandonné repris, durée notée dans le journal"
 # v4.9 : backlog importé (docs/backlog/backlog.json), textes tronqués, champs inconnus ignorés, contenu échappé.
 mkdir -p "$T/docs/backlog"
 printf '%s' '{"version":1,"title":"Backlog <b>","source":{"file":"b.xlsx","format":"xlsx","sha256":"abc"},"modules":[{"id":"prets","name":"Prêts"}],"stories":[{"id":"US-03","module":"prets","title":"Emprunter</script><script>alert(1)","criteria":"5 prêts max\ndurée 21 jours","priority":"haute","estimate":5,"slug":"us-03-emprunter","owner":"jean.dupont@example.com"},{"title":"sans id"}]}' > "$T/docs/backlog/backlog.json"

@@ -1,5 +1,26 @@
 # Changelog
 
+## v4.9.2 — Hooks rapides sous Windows ; backlog : références qui ne vieillissent pas
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- **Hook `UserPromptSubmit` qui dépassait 15 s sous Windows** (mesuré : 28,5 s par demande sur Bibliothèque). Deux
+  causes, corrigées :
+  - le tableau de bord, lancé « en arrière-plan », gardait les descripteurs du hook sous Git Bash et Claude Code
+    attendait la fin de sa génération. Il est maintenant lancé par PowerShell `Start-Process`, qui ne transmet rien
+    (`TOP_FACTORY_DETACH=classic` revient à l'ancien lancement) ;
+  - la génération lançait près de **600 programmes** (un `date`, un `basename`, un `jq`… par fichier), à 30-50 ms chacun
+    sous Windows. Elle en lance **moins de 80** : dates de tous les fichiers en un `stat`, tous les documents et
+    maquettes lus par un seul `jq`, commandes et agents du kit lus par un seul `awk`. Page identique (comparée champ
+    par champ avant et après).
+- Une seule génération à la fois (verrou `dashboard.lock`) ; une demande qui arrive pendant une génération la fait
+  recommencer une fois à la fin. `/dashboard` attend la génération en cours avant d'ouvrir la page.
+- Le hook lui-même lance 34 programmes au lieu de 55 par demande (champs lus sans programme intermédiaire).
+- `dashboard.log` note la durée de chaque génération (diagnostic) ; `TOP_FACTORY_PROFILE=1` détaille les étapes.
+
+- `sourceRef` (feuille et ligne de la story) est recalculé à chaque mise à jour : les lignes bougent d'une version du
+  fichier à l'autre. Constaté sur Bibliothèque : la ligne 18 de la v1 (une sous-tâche) est BIB-15 dans la v2.
+- Les notes ne citent plus de numéro de ligne ou de cellule, seulement des identifiants de story ou le contenu.
+
 ## v4.9.1 — Backlog : ce que le test sur Bibliothèque a montré
 Mettre à jour le plugin ; rien à faire dans les projets (les champs ajoutés à `backlog.json` sont facultatifs).
 
