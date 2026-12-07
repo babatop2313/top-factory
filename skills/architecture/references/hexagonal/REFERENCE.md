@@ -1,4 +1,4 @@
-# Référence d'architecture — Hexagonale (ports & adapters) + clean architecture
+# Référence d'architecture — Hexagonale (ports & adapters) + clean architecture + DDD tactique
 
 ## Résumé
 - **Architecture active : hexagonale (ports & adapters).** Le métier est au centre et ne dépend de rien.
@@ -10,6 +10,8 @@
 - Un contrôleur n'appelle qu'un port d'entrée (interface de use case) ; un adapter sortant implémente un port de sortie.
 - Entité JPA et objet du domaine sont deux classes distinctes, reliées par un mapper dans l'adapter.
 - Les règles métier vivent dans le domaine (agrégats, value objects, services de domaine).
+- Un fait métier qui intéresse d'autres modules est un **événement de domaine** levé par l'agrégat et publié après la sauvegarde.
+- Les relations entre bounded contexts sont décrites dans la carte des contextes (`docs/architecture/context-map.md`).
 - Entre modules : un module n'appelle un autre module que par son contrat public `<module>.api`, jamais par ses classes internes.
 - Ordre d'implémentation : domaine → application → adapter sortant → adapter entrant → config.
 - `ArchitectureTest` (ArchUnit) doit toujours passer.
@@ -19,6 +21,7 @@
 com.example.<app>.<boundedContext>/
   domain/
     model/            agrégats, entités du domaine, value objects (LoanId, Isbn…)
+    event/            événements de domaine, au passé (LoanOpened) — implémentent DomainEvent
     exception/        exceptions métier (héritent de DomainException)
     service/          règles métier portant sur plusieurs agrégats (LoanPolicy)
   application/
@@ -29,9 +32,11 @@ com.example.<app>.<boundedContext>/
     in/web/           contrôleurs REST, DTO request/response, mapper web, @RestControllerAdvice
     in/mcp/           outils MCP (@McpTool) pour les assistants IA, DTO de sortie, mapper — optionnel, voir /add-mcp-server
     out/persistence/  XxxJpaEntity, repository Spring Data, mapper, XxxPersistenceAdapter
+    out/event/        publication des événements de domaine (traduits en événements publics du module)
     out/<autre>/      Redis, SMS, API externes…
   config/             beans spécifiques au contexte si besoin
   api/                contrat public du module, pour les AUTRES modules uniquement (voir « Communication entre modules »)
+  api/event/          événements publics du module (records JDK) que les autres modules peuvent écouter
   adapter/in/module/  implémentation de ce contrat : comme un contrôleur, elle n'appelle que les ports d'entrée du module
 com.example.<app>.shared/       @UseCase, types transverses (aucune logique métier)
 com.example.<app>.config/       configuration globale (sécurité, Clock…)
@@ -100,6 +105,42 @@ loan.application.usecase.BorrowBookService
 
 On ne crée le package `api` d'un module que lorsqu'un autre module en a besoin.
 
+### Événements de domaine
+Quand un fait métier d'un module doit déclencher quelque chose ailleurs (« la consultation est clôturée » → la
+facturation crée la facture), on n'appelle pas l'autre module : on **publie un événement**.
+
+```
+consultation.domain.model.Consultation.close(...)        l'agrégat enregistre ConsultationClosed (domain.event)
+consultation.application.usecase.CloseConsultationService
+   └─► save(consultation) puis PublishDomainEventsPort.publish(consultation.pullEvents())
+          ▲ implémenté par
+       consultation.adapter.out.event.DomainEventPublisherAdapter   traduit en consultation.api.event.ConsultationClosedEvent
+                                                                     et publie (ApplicationEventPublisher)
+billing.adapter.in.module.ConsultationEventsListener                 écoute l'événement public, après le commit
+   └─► billing.application.port.in.CreateInvoiceUseCase              port d'entrée de billing
+```
+
+| Élément | Règle |
+|---|---|
+| `domain/event` | Records immuables nommés au passé (`ConsultationClosed`), implémentant `DomainEvent` (interface sans logique de `shared`). Java pur. |
+| Agrégat | Enregistre ses événements dans une liste interne (`registerEvent`) ; `pullEvents()` les renvoie et vide la liste. Jamais d'événement levé par `restore(...)`. |
+| Use case | Sauvegarde **puis** publie par un port de sortie (`PublishDomainEventsPort`) ; il ne connaît pas les abonnés. |
+| `adapter/out/event` | Traduit l'événement du domaine en événement public `<module>.api.event` (types simples) et le publie. |
+| Abonné | Dans le module qui écoute, un listener de `adapter/in/module` reçoit l'événement public **après le commit** (`@TransactionalEventListener(phase = AFTER_COMMIT)`) et appelle un port d'entrée, dans une nouvelle transaction (`REQUIRES_NEW`). |
+| Fiabilité | Publication en mémoire, après le commit : un événement peut être perdu si l'application s'arrête entre les deux. Pour un fait qui ne doit jamais être perdu (facturation, envoi vers un tiers), table *outbox* dans la même transaction, relue par une tâche planifiée — décision à noter dans la spec. |
+
+Un événement public est un **contrat** : on ne retire ni ne renomme un champ sans versionner l'événement.
+
+### Carte des contextes
+Les bounded contexts et leurs relations sont décrits dans `docs/architecture/context-map.md`, tenu à jour par
+l'architecte à chaque nouveau module ou nouvelle dépendance entre modules : un tableau
+« module → modules dont il dépend, type de relation, moyen (appel `api` ou événement) », et un schéma Mermaid.
+Types de relation utilisés : **client-fournisseur** (le module appelant exprime son besoin, le fournisseur expose son
+`api`), **conformiste** (le module reprend tel quel le modèle de l'autre), **couche anti-corruption** (l'adapter sortant
+traduit le modèle de l'autre module ou d'un système externe dans le langage du module — cas par défaut ici).
+Chaque module garde son **langage omniprésent** : un même mot (« patient », « acte ») peut avoir un sens et des champs
+différents d'un module à l'autre ; c'est normal, la traduction se fait dans les adapters.
+
 ## Ordre d'implémentation
 De l'intérieur vers l'extérieur. Compiler (`./mvnw -q compile`) après chaque étape.
 Les tests indiqués après chaque flèche (→) sont ceux que la couche doit avoir. Dans `/feature`, ils sont écrits par
@@ -121,6 +162,10 @@ l'agent `test-writer` après l'implémentation ; en travail direct (hors `/featu
 - Une règle métier n'est jamais dans un use case, un contrôleur, un adapter ou un mapper : le use case **orchestre**
   (charger → décider via le domaine → sauvegarder), le domaine **décide**.
 - Un use case n'en appelle jamais un autre : extraire la logique commune dans le domaine.
+- Un agrégat est la frontière de cohérence : une transaction ne modifie qu'**un** agrégat ; une conséquence sur un
+  autre agrégat ou un autre module passe par un événement de domaine.
+- Entre agrégats, référence par identifiant (`PatientId`), jamais par objet.
+- Événements de domaine au passé, levés par l'agrégat, publiés par le use case **après** la sauvegarde via un port.
 - Ports de sortie nommés d'après le besoin (`LoadActiveLoansPort`), jamais d'après la technique (`LoanJpaPort`).
 - Le contrôleur injecte l'**interface** du use case, jamais l'implémentation ni un repository.
 - La date courante vient d'un `Clock` injecté, jamais de `LocalDate.now()` sans argument.
@@ -335,6 +380,70 @@ class LoanPersistenceAdapter implements LoadActiveLoansPort, SaveLoanPort {
 }
 ```
 
+### Événement de domaine
+```java
+package com.example.library.shared;
+
+public interface DomainEvent { Instant occurredOn(); }      // type transverse sans logique, commun aux modules
+```
+```java
+package com.example.library.loan.domain.event;
+
+public record LoanOpened(LoanId loanId, BookId bookId, Instant occurredOn) implements DomainEvent {}
+```
+```java
+// Dans l'agrégat
+private final List<DomainEvent> events = new ArrayList<>();
+
+public static Loan open(MemberId memberId, BookId bookId, LocalDate today, Instant now) {
+    Loan loan = new Loan(LoanId.newId(), memberId, bookId, today, today.plusDays(LOAN_DURATION_DAYS), null);
+    loan.events.add(new LoanOpened(loan.id, bookId, now));
+    return loan;
+}
+
+public List<DomainEvent> pullEvents() {
+    List<DomainEvent> pulled = List.copyOf(events);
+    events.clear();
+    return pulled;
+}
+```
+```java
+// Use case : sauvegarde puis publication
+saveLoanPort.save(loan);
+publishDomainEventsPort.publish(loan.pullEvents());
+```
+```java
+package com.example.library.loan.adapter.out.event;
+
+@Component
+class DomainEventPublisherAdapter implements PublishDomainEventsPort {
+    private final ApplicationEventPublisher publisher;
+    // constructeur
+
+    @Override
+    public void publish(List<DomainEvent> events) {
+        events.forEach(e -> publisher.publishEvent(toPublic(e)));   // LoanOpened → loan.api.event.LoanOpenedEvent
+    }
+}
+```
+```java
+package com.example.library.catalog.adapter.in.module;
+
+@Component
+class LoanEventsListener {
+    private final MarkCopyBorrowedUseCase markCopyBorrowed;          // port d'entrée de catalog
+    // constructeur
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void on(LoanOpenedEvent event) {                                 // record de loan.api.event
+        markCopyBorrowed.mark(new MarkCopyBorrowedCommand(new BookId(event.bookId())));
+    }
+}
+```
+Après le commit, la transaction d'origine est terminée : sans `REQUIRES_NEW` sur le listener, les écritures du use
+case appelé ne seraient jamais validées. Le listener ouvre donc toujours une **nouvelle** transaction.
+
 ### Contrat entre modules
 ```java
 package com.example.library.catalog.api;
@@ -395,6 +504,8 @@ class CatalogReservationAdapter implements ReserveCopyPort {    // port de sorti
 | `adapter.in.mcp` | unitaire + sécurité | JUnit 5 + use cases mockés ; MockMvc pour `/mcp` | message `isError` si livre absent ; `/mcp` → 401 sans JWT hors profil `mcp-local` |
 | `adapter.in.module` | unitaire | JUnit 5 + use cases mockés | `reserveCopy` renvoie `reserved=false` si plus d'exemplaire |
 | `adapter.out.<autre module>` | unitaire | JUnit 5 + `<Module>Api` mocké | traduction des types `api` vers ceux du module |
+| événements (`domain`) | unitaire pur | JUnit 5, AssertJ | `Loan.open` enregistre `LoanOpened` ; `pullEvents()` vide la liste ; `restore` n'en lève aucun |
+| `adapter.in.module` (listener) | unitaire | JUnit 5 + use case mocké | l'événement public appelle le bon port d'entrée |
 | architecture | règles | ArchUnit (`ArchitectureTest`) | toujours vert |
 
 - Une règle métier se teste **d'abord dans le domaine** ; le test de use case vérifie l'orchestration.
@@ -417,6 +528,11 @@ Toute violation de la règle de dépendance est **BLOQUANT**.
 - Une clé étrangère SQL ou une jointure vers les tables d'un autre module.
 - Outil MCP qui appelle un port de sortie, un use case concret ou un repository ; outil qui renvoie un objet du domaine,
   une entité JPA ou un id technique ; outil d'écriture sans JWT ni `@PreAuthorize` ; description vague ou paramètre non borné.
+- Une transaction qui modifie plusieurs agrégats, ou un use case qui appelle un autre module pour une conséquence
+  qui devrait passer par un événement.
+- Événement publié avant la sauvegarde, ou levé ailleurs que dans l'agrégat ; événement du domaine exposé tel quel
+  aux autres modules (au lieu d'un événement public `api.event`) ; listener qui écoute avant le commit.
+- Nouveau module ou nouvelle dépendance entre modules sans mise à jour de `docs/architecture/context-map.md`.
 - `ArchitectureTest` absent, modifié ou rouge.
 
 ## Format de réponse finale

@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.10.0 — Prérequis d'un SaaS de santé : multi-tenant, FHIR, événements de domaine
+Mettre à jour le plugin. Projets existants : rien d'obligatoire ; les nouvelles intégrations s'ajoutent avec
+`/top-factory:add-integration`.
+
+- **Intégration `multitenant-schema`** (non testée) : un schéma PostgreSQL par client, choisi d'après le claim du JWT ;
+  Hibernate multi-tenant (résolveur et fournisseur de connexions dans `config/tenancy`), Flyway piloté par le code
+  (schéma plateforme puis chaque tenant), tâches planifiées qui bouclent sur les tenants, test d'isolement obligatoire.
+  Le domaine et la couche application ignorent le tenant (règles du hook).
+- **Intégration `fhir`** (non testée) : façade HL7 FHIR R4 avec HAPI FHIR sous `/fhir` — le domaine garde son modèle,
+  des providers (`adapter/in/web/fhir`) n'appellent que des ports d'entrée et des mappers produisent les ressources ;
+  tableau de correspondance type pour un établissement de soins (Patient, Encounter, Location pour les lits,
+  MedicationRequest, Coverage, Invoice…), validation des ressources en test, accès protégé par JWT. HAPI FHIR et
+  `org.hl7.fhir` interdits hors de la façade, d'un client tiers ou de la configuration.
+- **Architecture hexagonale : DDD tactique complété.**
+  - **Événements de domaine** : levés par l'agrégat (`domain/event`), publiés par le use case après la sauvegarde via
+    un port (`adapter/out/event`), traduits en événements publics (`<module>.api.event`), écoutés après le commit par
+    un listener de `adapter/in/module` dans une nouvelle transaction ; outbox recommandée pour les faits à ne jamais perdre.
+  - **Carte des contextes** (`docs/architecture/context-map.md`) : relations entre bounded contexts (client-fournisseur,
+    conformiste, couche anti-corruption), langage omniprésent par module.
+  - Règles : une transaction modifie un seul agrégat ; référence entre agrégats par identifiant. Grille de revue et
+    tests par couche complétés. `ArchitectureTest` inchangé.
+
 ## v4.9.3 — Tableau de bord : plus de blocage après une génération interrompue, sections repliables
 Mettre à jour le plugin ; rien à faire dans les projets.
 

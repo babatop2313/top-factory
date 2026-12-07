@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: "Technologies branchées au backend (PostgreSQL, Redis, Kafka, RabbitMQ, mail, stockage objet…) : connexion, configuration, emplacement dans l'architecture, résilience, tests. À charger dès qu'une tâche touche une de ces technologies, ou pour en ajouter une."
+description: "Technologies branchées au backend (PostgreSQL, multi-tenant par schéma, Redis, Kafka, RabbitMQ, mail, stockage objet, FHIR…) : connexion, configuration, emplacement dans l'architecture, résilience, tests. À charger dès qu'une tâche touche une de ces technologies, ou pour en ajouter une."
 ---
 
 # Intégrations du projet
