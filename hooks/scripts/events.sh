@@ -297,7 +297,10 @@ if [ "${TOP_FACTORY_DASHBOARD_SYNC:-0}" = "1" ]; then
   bash "$(dirname "$0")/dashboard.sh" >/dev/null 2>&1
 else
   # Génération déjà en cours : elle recommencera une fois à la fin (dashboard.sh), rien à lancer ici.
-  if [ -d "$home/dashboard.lock" ]; then : > "$home/dashboard.pending" 2>/dev/null
+  # Verrou de plus de 5 minutes = génération morte (fenêtre fermée, poste mis en veille) : on relance quand même,
+  # dashboard.sh reprend le verrou. Sans ça, plus aucune génération ne partirait.
+  if [ -d "$home/dashboard.lock" ] && [ -z "$(find "$home/dashboard.lock" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then
+    : > "$home/dashboard.pending" 2>/dev/null
   else run_detached "$(dirname "$0")/dashboard.sh"; fi
 fi
 exit 0
