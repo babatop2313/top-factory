@@ -1,9 +1,10 @@
 # Intégration — Multi-tenant par schéma PostgreSQL
-> Statut : non testée
+> Statut : testée
 
 ## Résumé
 Application SaaS servant plusieurs clients (tenants) : un schéma PostgreSQL par tenant, choisi à chaque requête
 d'après le JWT, avec Hibernate multi-tenant et Flyway sur chaque schéma. Rôles : `sortant-persistance` et `entrant-http`.
+Validée sur le projet 100T (Spring Boot 4.2, Hibernate 7.4, Flyway 12, PostgreSQL 16) : tests d'isolement, de filtre et de migration.
 
 ## Cas d'usage
 - SaaS où chaque client (établissement, entreprise) doit avoir ses données **isolées** et pouvoir être sauvegardé,
@@ -22,6 +23,9 @@ interfaces multi-tenant, Flyway (`spring-boot-starter-flyway`, `flyway-database-
 spring:
   flyway:
     enabled: false                 # Flyway est lancé par le code : schéma plateforme, puis chaque tenant
+  jpa:
+    hibernate:
+      ddl-auto: none               # remplace le « validate » de l'intégration postgresql (voir plus bas)
 app:
   tenancy:
     platform-schema: platform      # catalogue des tenants, comptes plateforme
@@ -34,13 +38,25 @@ app:
   `Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration/tenant").load().migrate()`.
 - **Création d'un tenant** (use case de la plateforme) : enregistrer le tenant, créer son schéma, lancer ses
   migrations ; en cas d'échec, le tenant reste au statut « en erreur », jamais « actif ».
-- **Hibernate** : un `HibernatePropertiesCustomizer` (configuration) déclare
-  `AvailableSettings.MULTI_TENANT_CONNECTION_PROVIDER` et `AvailableSettings.MULTI_TENANT_IDENTIFIER_RESOLVER` :
+- **Hibernate** (6.x et 7.x) : un `HibernatePropertiesCustomizer` (configuration) déclare
+  `MultiTenancySettings.MULTI_TENANT_CONNECTION_PROVIDER` et `MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER`
+  (`org.hibernate.cfg.MultiTenancySettings` ; ces constantes ne sont plus dans `AvailableSettings` en Hibernate 7).
+  Spring Boot 4 : `HibernatePropertiesCustomizer` est dans `org.springframework.boot.hibernate.autoconfigure`
+  (Spring Boot 3 : `org.springframework.boot.autoconfigure.orm.jpa`).
   - `CurrentTenantIdentifierResolver<String>` : lit le tenant courant (`TenantContext`) ; hors requête (démarrage,
     tâches de la plateforme), renvoie le schéma plateforme ;
   - `MultiTenantConnectionProvider<String>` : prend une connexion du pool unique et fixe son schéma
     (`connection.setSchema(schema)`) ; **la remet sur le schéma plateforme** quand elle est rendue au pool.
 - Un **seul pool** de connexions (Hikari) partagé par tous les tenants ; sa taille se dimensionne sur la charge totale.
+- **Ordre de démarrage** : Flyway automatique étant coupé, l'`EntityManagerFactory` n'attend plus les migrations.
+  La déclarer dépendante du lanceur de migrations (bean `EntityManagerFactoryDependsOnPostProcessor`, ou `@DependsOn`
+  sur la configuration JPA) : sinon Hibernate démarre sur un schéma plateforme pas encore créé.
+- **Ordre du filtre** : après la chaîne Spring Security, qui doit avoir authentifié le jeton
+  (`SecurityFilterProperties.DEFAULT_FILTER_ORDER + 1` en Spring Boot 4).
+- **`ddl-auto: none`, pas `validate`** : Hibernate validerait le mapping sur le schéma par défaut (plateforme), où les
+  tables des tenants n'existent pas, et le démarrage échouerait dès la première table métier. Flyway reste la seule
+  source du schéma ; un écart de mapping est détecté par les tests de persistance, qui tournent sur un schéma de tenant
+  migré (voir « Tests »).
 
 ## Rôle dans l'architecture
 - `entrant-http` : un filtre de la configuration (après l'authentification Spring Security) lit le claim du JWT,
@@ -83,6 +99,8 @@ app:
 - Sauvegardes par tenant (`pg_dump -n t_<code>`) ; suppression d'un tenant = suppression de son schéma, après export.
 
 ## Observabilité
+- Indicateur de santé `tenancy` (Actuator) : `DOWN` si le schéma plateforme n'est pas migré, détail du nombre de
+  tenants actifs et en erreur (jamais leurs noms dans une réponse publique).
 - Le code du tenant est ajouté au contexte des logs (MDC `tenant`) par le filtre, et retiré ensuite.
 - Métriques étiquetées par tenant seulement pour un petit nombre de tenants (sinon cardinalité trop élevée).
 - Au démarrage : un log par tenant migré (version Flyway atteinte) ; alerte si un tenant est « en erreur ».
@@ -99,12 +117,15 @@ app:
   y compris quand elle se termine par une exception.
 - Test du fournisseur de connexions : la connexion rendue est revenue sur le schéma plateforme.
 - Test de création d'un tenant : schéma créé, migrations appliquées, statut « actif ».
-
+- Tests de persistance des modules (`@DataJpaTest` ou `@SpringBootTest`) : ils fixent un tenant de test migré dans
+  `TenantContext` avant chaque test et le vident après ; ils vérifient au passage que le mapping JPA correspond au schéma.
+- Un en-tête ou un paramètre de tenant envoyé par le client est ignoré (test du filtre).
 ## Grille de revue
 - Aucune référence au tenant (`TenantContext`, nom de schéma) dans le domaine ni dans la couche application.
 - Tenant tiré du JWT uniquement ; schéma validé ; aucune concaténation SQL avec le code du tenant.
 - `TenantContext` vidé dans un `finally` (filtre, tâches planifiées, traitements asynchrones).
 - Connexion remise sur le schéma plateforme à sa restitution.
 - Migrations `tenant` communes à tous, rapides ; `spring.flyway.enabled: false` et migration pilotée par le code.
+- `ddl-auto: none` ; `EntityManagerFactory` démarrée après les migrations ; filtre placé après Spring Security.
 - Clés de cache, fichiers et messages préfixés par le tenant.
 - Test d'isolement entre deux tenants présent et vert.
