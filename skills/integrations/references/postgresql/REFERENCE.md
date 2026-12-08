@@ -29,7 +29,7 @@ spring:
   jpa:
     open-in-view: false               # pas de requête SQL déclenchée depuis la couche web
     hibernate:
-      ddl-auto: validate              # le schéma n'est géré que par Flyway
+      ddl-auto: validate              # le schéma n'est géré que par Flyway (none avec multitenant-schema)
     properties:
       hibernate.jdbc.time_zone: UTC
   flyway:

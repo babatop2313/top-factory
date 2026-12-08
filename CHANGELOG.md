@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.10.1 — `multitenant-schema` testée sur 100T
+Mettre à jour le plugin. Projet qui utilise `multitenant-schema` : passer `spring.jpa.hibernate.ddl-auto` à `none`.
+
+- Référence validée sur 100T (Spring Boot 4.2, Hibernate 7.4, Flyway 12) : statut **testée**.
+- Noms corrigés : constantes dans `MultiTenancySettings` (plus dans `AvailableSettings` en Hibernate 7) ;
+  `HibernatePropertiesCustomizer` dans `org.springframework.boot.hibernate.autoconfigure` en Spring Boot 4 ;
+  ordre du filtre après `SecurityFilterProperties.DEFAULT_FILTER_ORDER`.
+- **`ddl-auto: none`** au lieu de `validate` : la validation visait le schéma plateforme et aurait fait échouer le
+  démarrage dès la première table d'un tenant. Le mapping est vérifié par les tests de persistance sur un schéma de tenant.
+- `EntityManagerFactory` démarrée après les migrations (Flyway automatique étant coupé) ; indicateur de santé `tenancy`.
+
 ## v4.10.0 — Prérequis d'un SaaS de santé : multi-tenant, FHIR, événements de domaine
 Mettre à jour le plugin. Projets existants : rien d'obligatoire ; les nouvelles intégrations s'ajoutent avec
 `/top-factory:add-integration`.
