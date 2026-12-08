@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.10.2 — `fhir` : retour du branchement sur 100T
+Mettre à jour le plugin ; rien à faire dans les projets.
+
+- Infrastructure FHIR validée sur 100T (HAPI FHIR 9.0.0, Spring Boot 4.2) ; la référence reste **non testée** jusqu'à
+  la validation d'un premier fournisseur de ressources.
+- Dépendance `hapi-fhir-caching-caffeine` (test) obligatoire avec le validateur (erreur HAPI-2200 sinon).
+- Servlet `RestfulServer` chargé au démarrage ; pagination par `setDefaultPageSize` / `setMaximumPageSize` ;
+  `FifoMemoryPagingProvider` déconseillé en multi-tenant.
+- Sécurité : une `SecurityFilterChain` dédiée désactive la chaîne par défaut de Spring Boot (chaîne de repli à prévoir) ;
+  401 par `BearerTokenAuthenticationEntryPoint` ; déclaration possible avant l'authentification du projet.
+- Tests de bout en bout : `RANDOM_PORT` et vrai client HTTP (MockMvc ne passe pas par le servlet), `JwtDecoder` de test,
+  Testcontainers si `multitenant-schema` est actif.
+
 ## v4.10.1 — `multitenant-schema` testée sur 100T
 Mettre à jour le plugin. Projet qui utilise `multitenant-schema` : passer `spring.jpa.hibernate.ddl-auto` à `none`.
 
