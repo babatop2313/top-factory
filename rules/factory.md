@@ -51,6 +51,15 @@
   d'autorisation inutiles à l'humain.
 - Le shell sert à compiler, tester, lire l'historique Git et créer des branches ou des commits.
 - Si un hook bloque une action, ne pas chercher à le contourner : corriger, ou signaler le blocage à l'humain.
+- **Économie de tokens** (la limite d'usage de l'humain est partagée par toute la journée) :
+  - **comptes rendus courts** : ce qui est fait en 5 lignes au plus, puis les décisions attendues ; pas de recopie des
+    fichiers modifiés ni des sorties de commandes ; le détail est dans les fichiers, l'humain les ouvre s'il le veut ;
+  - lire **seulement la partie utile** d'un gros fichier (Grep, puis Read avec `offset` / `limit`) ; ne jamais relire
+    un fichier qu'on vient d'écrire ; ne pas lire les polices, images ou captures sans besoin précis ;
+  - sous-agents **un à la fois** par défaut, avec une consigne qui donne les chemins utiles (pas « relis tout ») ;
+    modèle `sonnet` pour une correction mécanique ;
+  - à la fin d'une étape validée et commitée (feature, lot, sous-lot), proposer à l'humain `/clear` : l'état est dans
+    les fichiers (specs, plans, registre, backlog), pas dans la conversation.
 - **Attendre l'humain** : chaque fois que tu t'arrêtes pour attendre une validation, une décision ou une réponse de
   l'humain (spec, plan, design, verdict, point de départ, écart de contrat…), **termine ton message par une ligne qui
   commence par « ⏸ »** et dit précisément ce qui est attendu, par exemple : « ⏸ En attente de ta validation : le design

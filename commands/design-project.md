@@ -29,6 +29,10 @@ Si `<frontend>` vaut « aucun », signale que le frontend n'existe pas encore : 
      « Sources externes »).
    Chaque lot passe par le contrôle qualité Impeccable (skill `design`, « Contrôle qualité (Impeccable) » : corrections ordinaires appliquées,
    propositions critiques à côté de l'actuel ; s'il n'est pas installé, propose-le une fois).
+   **Économie** : création et refonte d'écrans → `designer` (modèle par défaut) ; corrections ordinaires (marges,
+   libellés, contraste, débordements, report d'une décision déjà prise) → `designer` avec le modèle `sonnet`, ou
+   directement par toi avec Edit. Un agent à la fois, sauf si je demande d'aller plus vite. Critique Impeccable à deux
+   évaluations : seulement si je la demande ou en fin de lot.
    Présente-moi les écrans par lots (design system, puis par feature), visibles dans `/dashboard`, onglet Design.
    **⏸ ARRÊTE-TOI et ATTENDS** ma validation de chaque lot ; mes remarques repartent à `designer`. Après mon accord :
    statut `validé` (et date `updated`).

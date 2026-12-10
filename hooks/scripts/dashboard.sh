@@ -176,9 +176,17 @@ collect_design() {
     done < "$work/dfiles.tsv"
     if [ "$#" -gt 0 ]; then
       read_files "$work/dc.json" "$@"
-      jq -c --rawfile m "$work/dmap.tsv" --slurpfile c "$work/dc.json" '
+      # Polices partagées (mockups/assets/fonts.css) : la maquette les charge par un lien relatif, que l'iframe isolée
+      # du tableau de bord ne peut pas suivre ; on les réintègre ici, au rendu seulement (les fichiers restent légers).
+      : > "$work/fonts.css"
+      [ -f "$p/docs/design/mockups/assets/fonts.css" ] && head -c 600000 "$p/docs/design/mockups/assets/fonts.css" > "$work/fonts.css"
+      jq -c --rawfile m "$work/dmap.tsv" --slurpfile c "$work/dc.json" --rawfile fonts "$work/fonts.css" '
+        def inline_fonts: if ($fonts | length) > 0
+          then gsub("<link[^>]*href=\"assets/fonts\\.css\"[^>]*>"; "<style>" + ($fonts | gsub("</"; "<\\/")) + "</style>")
+          else . end;
         reduce ($m | split("\n")[] | select(length > 0) | split("\t")) as [$k, $fld, $f, $lim] (.;
-          (($c[0][$f] // "")[0:($lim | tonumber)]) as $t
+          (($c[0][$f] // "")[0:($lim | tonumber)]
+            | if ($fld == "mockupContent" or $fld == "proposalContent") then inline_fonts else . end) as $t
           | if $k == "-" then .[$fld] = $t else .screens[($k | tonumber)][$fld] = $t end)' \
         "$work/design.json" > "$work/d2" 2>>"$log" && mv "$work/d2" "$work/design.json"
     fi

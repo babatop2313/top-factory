@@ -20,7 +20,8 @@ argument-hint: <écran ou feature, ex. catalog-list>
 4. Présente-moi : le chemin de la fiche et de la maquette, le résumé du design, le bilan du contrôle qualité (corrigé,
    proposé à comparer, écarté), les choix ouverts, et rappelle que je
    peux voir la maquette dans le tableau de bord (`/dashboard`, onglet Design du projet).
-   **⏸ ARRÊT : attends ma validation.** Mes remarques repartent à `designer` (nouvelle proposition).
+   **⏸ ARRÊT : attends ma validation.** Mes remarques repartent à `designer` (nouvelle proposition) ; une correction
+   ordinaire (marge, libellé, contraste, décision déjà prise à reporter) se fait avec le modèle `sonnet` ou directement avec Edit.
 5. Après mon accord : statut `validé` dans `design.json`. Ne commite rien sans mon accord.
 
 À chaque arrêt « ⏸ », termine ton message par une ligne qui commence par « ⏸ » et dit ce que tu attends de moi.

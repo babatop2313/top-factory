@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.11.0 — Économie de tokens
+Mettre à jour le plugin. Projets dont les maquettes intègrent des polices en base64 : les sortir dans
+`docs/design/mockups/assets/fonts.css` et les charger par `<link rel="stylesheet" href="assets/fonts.css">` (une fois).
+
+- **Polices des maquettes** : jamais en base64 dans une maquette (centaines de Ko relus à chaque lecture par un agent) ;
+  un seul `mockups/assets/fonts.css` partagé, que le tableau de bord réintègre au rendu dans l'iframe isolée (test ajouté).
+- **Règles communes** : comptes rendus courts (5 lignes puis les décisions), lecture partielle des gros fichiers,
+  sous-agents un à la fois, `sonnet` pour les corrections mécaniques, `/clear` proposé à la fin d'une étape commitée.
+- **`/design-project`, `/design-screen`** : corrections ordinaires avec le modèle `sonnet` ou directement avec Edit ;
+  critique à deux évaluations seulement sur demande ou en fin de lot.
+
 ## v4.10.2 — `fhir` : retour du branchement sur 100T
 Mettre à jour le plugin ; rien à faire dans les projets.
 
