@@ -86,6 +86,11 @@ Le design system **précise** le thème, il ne le contredit pas :
 ## Maquette (`mockups/<ecran>.html`)
 - **Un seul fichier autonome** : HTML + CSS en ligne, **aucun script, aucune ressource externe** (ni CDN, ni police
   distante, ni image distante) — elle s'affiche dans le tableau de bord en mode isolé, sans JavaScript.
+- **Polices : jamais en base64 dans la maquette.** Une police intégrée pèse des centaines de Ko, relus à chaque lecture
+  de la maquette par un agent. Les polices du design system vivent une seule fois dans `mockups/assets/fonts.css`
+  (`@font-face`, fichiers de police à côté ou en base64 dans ce seul fichier), et chaque maquette les charge par
+  `<link rel="stylesheet" href="assets/fonts.css">` : le tableau de bord les réintègre au rendu. Ne jamais lire
+  `fonts.css` ni les fichiers de police pour travailler sur un écran.
 - Reproduit l'aspect de la bibliothèque `front-ui` avec les jetons du design system (variables CSS) : c'est une image
   fidèle, pas une implémentation ; aucune donnée réelle, des données fictives réalistes en français.
 - Montre l'état principal et, en dessous, les états vide et erreur (sections titrées), puis l'état principal **en
