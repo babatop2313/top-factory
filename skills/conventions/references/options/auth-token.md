@@ -5,6 +5,20 @@ Option **backend et frontend** : elle décide comment le backend remet le jeton 
 relit. Les clients qui ne sont pas des navigateurs (tests, serveur MCP, scripts) utilisent toujours l'en-tête
 `Authorization: Bearer`, quelle que soit la valeur.
 
+## Validation du jeton (toutes les valeurs)
+Exigences, pas des questions à poser (vérifiées sur 100T, chacune couverte par un test) :
+- **Algorithme imposé** (ex. HS256) : un jeton `alg: none` ou d'un autre algorithme est refusé (401), même si sa
+  signature paraît valide.
+- **`exp` obligatoire**, tolérance d'horloge de 60 s au plus.
+- **`kid` obligatoire dès le premier jeton** (aucun ancien jeton à accepter au départ) ; clés rangées par `kid`, une
+  seule active au début ; `kid` absent ou inconnu → 401. La rotation des clés devient un simple ajout.
+- **Secret** (`JWT_SECRET`) sans valeur par défaut ; absent ou trop court pour l'algorithme (256 bits pour HS256) →
+  **échec au démarrage**. Jamais dans un message, un journal ni une réponse.
+- **401** = jeton absent, invalide ou expiré ; **403** = jeton valide mais accès refusé (rôle, tenant absent, inconnu
+  ou suspendu). Un 401 fait croire au frontend que la session est finie : ne pas l'utiliser pour un refus d'accès.
+- Codes d'erreur distincts dans le `ProblemDetail` (`code`), sans trace technique ; une erreur 500 imprévue passe aussi
+  par le format commun (gestionnaire global).
+
 ## Valeur : cookie-httponly
 Le jeton n'est **jamais lisible par JavaScript** : une faille XSS ne peut pas le voler.
 
