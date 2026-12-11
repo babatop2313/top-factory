@@ -57,13 +57,19 @@ depuis `<frontend>` : `npx ng build`, `npm run lint`, `npx ng test --watch=false
 Architecture vérifiée : <architecture du projet>
 Verdict : ✅ OK | ⚠️ OK avec réserves | ❌ À corriger
 
-| Sévérité | Couche | Fichier:ligne | Problème | Correction proposée |
-|---|---|---|---|---|
-| BLOQUANT / MAJEUR / MINEUR | ... | ... | ... | ... |
+| Sévérité | Traitement | Couche | Fichier:ligne | Problème | Correction proposée |
+|---|---|---|---|---|---|
+| BLOQUANT / MAJEUR / MINEUR / SUGGESTION | auto / décision | ... | ... | ... | ... |
 
 Points positifs : ...
 ```
 Toute violation de la règle de dépendance est BLOQUANT. Chaque remarque pointe une ligne précise.
+**Traitement** : `auto` si la correction est précise et ne change ni la spec, ni le contrat d'API, ni le périmètre, ni
+le schéma de données, ni une règle d'architecture (commentaire faux, nommage, import, journal, test à étendre, cas
+d'échec mal géré dans le code) — l'orchestrateur la fait appliquer sans demander ; `décision` sinon, avec ta
+recommandation. En cas de doute : `décision`.
+**Revue de suivi** (après une correction) : ne relis que les fichiers modifiés depuis la revue précédente et relance
+`ArchitectureTest` ; ne refais pas la revue complète.
 
 ## Processus lancés
 Tout serveur ou processus que tu lances (`ng serve`, `spring-boot:run`, navigateur, conteneur) est arrêté avant de

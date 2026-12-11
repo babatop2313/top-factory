@@ -53,8 +53,11 @@ début de la session) et le chemin de la référence d'architecture active : un 
    `> Story : <id> — <titre> (backlog, module <module>)`, et ses critères d'acceptation reprennent ceux de la story
    (complétés, jamais contredits : un désaccord devient une question ouverte). `/feature` n'écrit pas dans
    `docs/backlog/backlog.json` : l'état de la story se lit sur la feature elle-même.
-   Présente-moi le chemin de la spec et les questions ouvertes, puis **⏸ ARRÊTE-TOI et ATTENDS** mes réponses et ma validation.
-   Reporte mes réponses dans la spec (section « Décisions ») avant de continuer.
+   Présente-moi le chemin de la spec, les **décisions requises** puis les **défauts appliqués** (règle « Décision ou
+   défaut »), puis **⏸ ARRÊTE-TOI et ATTENDS** mes réponses et ma validation.
+   Reporte mes réponses dans la spec (section « Décisions ») et les choix valables pour tout le projet dans
+   `docs/decisions.md`, puis **passe directement au plan** : la spec n'est pas représentée pour une seconde confirmation
+   (règle « Un seul tour par validation »). Un défaut que je n'ai pas contesté est accepté.
 3. **Plan, contrat d'API et ordre du code** → agent `architect` avec le chemin de la spec. Il rend le plan et, si la
    feature expose ou consomme des endpoints, le **contrat d'API** (chemins, méthodes, DTO, codes d'erreur, rôles,
    exemples). Si des écrans de la feature ont déjà un design validé (`/design-project`), transmets-les : le contrat
@@ -63,7 +66,10 @@ début de la session) et le chemin de la référence d'architecture active : un 
    - **les deux ensemble** : backend et frontend codés, testés et revus en une fois (un verdict, un commit) ;
    - **backend d'abord** : la partie backend va jusqu'à son commit ; je peux tester l'API réelle avant le frontend ;
    - **frontend d'abord** : la partie frontend va jusqu'à son commit, sur des données simulées conformes au contrat.
-   **⏸ ARRÊTE-TOI et ATTENDS** ma validation du plan (et mon choix d'ordre). Une fois validé, enregistre le plan **et mes
+   Les écarts du plan à la spec suivent la même règle : seuls ceux qui sont des décisions requises attendent ma réponse,
+   les autres sont listés comme défauts appliqués.
+   **⏸ ARRÊTE-TOI et ATTENDS** ma validation du plan (et mon choix d'ordre). Une fois validé, complète
+   `docs/decisions.md` si besoin, enregistre le plan **et mes
    décisions** dans `docs/specs/<slug>-plan.md` et le contrat dans `docs/api/<slug>.md` (jamais dans un dossier
    temporaire) : c'est ce que tu transmets aux agents suivants. Le contrat est la référence commune du backend et du
    frontend. Termine le plan par la section :
@@ -114,15 +120,31 @@ début de la session) et le chemin de la référence d'architecture active : un 
       puis relance `test-writer`.
    c. **Revue** → agent `reviewer`, sur les changements de la partie. S'il y a des remarques BLOQUANT ou MAJEUR,
       renvoie-les à l'agent dev concerné, puis relance la revue. Maximum 2 boucles ; au-delà, arrête-toi et fais-moi un point.
-   d. **Verdict → ⏸ ARRÊT** : présente-moi le verdict de la revue (points bloquants, majeurs, mineurs, suggestions),
-      le nombre de tests et les écarts au plan ; pour une partie frontend, le **bilan du contrôle qualité** et une
+      Une revue qui suit une correction ne relit **que les fichiers modifiés** depuis la revue précédente (plus
+      `ArchitectureTest`) : jamais une nouvelle revue complète pour quelques corrections.
+   c bis. **Corrections mineures sans arrêt** : les remarques MINEUR et les suggestions que le reviewer marque
+      `auto` (correctif précis, sans changement de spec, de contrat, de périmètre, de schéma de données ni de règle
+      d'architecture) sont corrigées tout de suite par l'agent dev concerné (modèle `sonnet`), puis la suite de tests
+      complète tourne. Seules les remarques marquées `décision` attendent mon avis au verdict.
+   c ter. **Clôture préparée avant le verdict** (sur la même branche, rien de commité) :
+      - schéma d'architecture : si `docs/architecture/overview.md` existe et que la feature change ce qu'il montre
+        (module, flux, code d'erreur, état, intégration), agent `architect` pour la mise à jour ;
+      - backlog : les reports décidés pendant la feature (critères à ajouter à une autre story, story nouvelle) sont
+        préparés pour `docs/backlog/backlog.json` (skill `backlog`) et listés ;
+      - exploitation : une procédure qu'un humain devra suivre (reprise après échec, variable à définir) est écrite
+        dans la doc du module ;
+      - `docs/decisions.md` complété.
+      Je valide tout cela avec le verdict : plus de « ce qui reste » après le commit.
+   d. **Verdict → ⏸ ARRÊT** : présente-moi le verdict de la revue (points bloquants, majeurs, puis les remarques
+      `décision` ; les corrections `auto` faites en une ligne chacune), la clôture préparée, le nombre de tests et les
+      écarts au plan ; pour une partie frontend, le **bilan du contrôle qualité** et une
       **liste de vérifications à faire dans le navigateur** (parcours principal, erreurs, clavier, mobile vers 390 px,
       thèmes clair et sombre, rôles). **Attends ma décision avant tout commit** : je peux demander des
       corrections (second passage par les agents concernés, puis revue rapide) ou valider tel quel.
    e. **Commit de la partie**, après mon accord : Avancement mis à jour (partie `terminé — <date>`), fichiers ajoutés
       **un par un** (`git add -- <chemin>`, jamais de `.env`), `git status --short` et liste des fichiers indexés
       montrés avant le commit (règle « Commit sûr »), puis commit au format Conventional Commits (code, tests, spec,
-      plan, contrat et design de la partie).
+      plan, contrat et design de la partie, et la clôture préparée à l'étape c ter).
    f. **S'il reste une partie** → **⏸ ARRÊTE-TOI** avec :
       - ce qui est utilisable maintenant, avec une **procédure de test qui marche** (règle « Commandes proposées à
         l'humain ») : backend terminé → l'API se teste pour de vrai, avec un compte et un rôle qui existent selon la
@@ -132,8 +154,12 @@ début de la session) et le chemin de la référence d'architecture active : un 
       - la reprise : continuer tout de suite sur cette branche, ou plus tard (par moi ou un autre développeur, après
         poussée et fusion de cette partie) avec `/feature --resume <slug> --front` (ou `--back`).
       Frontend terminé avant le backend : une fois le backend commité, propose `/integrate <slug>`.
-6. **Clôture** : donne-moi un résumé — architecture appliquée, parties terminées et restantes, fichiers modifiés par
-   couche, tests (passés/échoués), verdict de la revue, et la commande pour pousser la branche.
+6. **Clôture** : donne-moi un résumé court (règle « Économie de tokens ») — parties terminées et restantes, tests,
+   verdict, décisions ajoutées au registre —, la commande pour pousser la branche et le **texte de la PR** prêt à coller
+   (titre, objet, contenu, décisions, reports). Propose `/clear` une fois la branche poussée.
+
+**Nombre d'arrêts visé** pour une feature sans design à faire : la spec, le plan, le verdict de chaque partie. Un
+arrêt de plus (point de départ, story, design) doit avoir une raison concrète, donnée en une ligne.
 
 À chaque arrêt « ⏸ », termine ton message par une ligne qui commence par « ⏸ » et dit ce que tu attends de moi
 (règle « Attendre l'humain ») : c'est elle qui me prévient et qui affiche le panneau de réponse du tableau de bord.
