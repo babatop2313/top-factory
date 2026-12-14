@@ -1,6 +1,6 @@
 ---
 description: Orchestre la factory de bout en bout pour une nouvelle fonctionnalité (spec → plan et contrat d'API → design au choix → code, tests et revue par partie ou ensemble), en backend, en frontend ou les deux ; --story part d'une user story du backlog ; --resume reprend la partie restante
-argument-hint: <description de la fonctionnalité> [--back | --front]  ·  --story <id> [--back | --front] [précisions]  ·  --resume <slug> [--back | --front]
+argument-hint: <description de la fonctionnalité> [--back | --front]  ·  --story <id> [--back | --front] [--worktree] [précisions]  ·  --resume <slug> [--back | --front]
 ---
 
 Fonctionnalité demandée : $ARGUMENTS
@@ -20,8 +20,10 @@ début de la session) et le chemin de la référence d'architecture active : un 
      relis-les et demande-moi s'ils sont toujours valables au lieu de les réécrire).
    - **Story du backlog** (`--story <id>`) : lis la story dans `docs/backlog/backlog.json` (skill `backlog`, « Lien avec
      `/feature` ») et annonce-la-moi : titre, module, priorité, critères d'acceptation, dépendances. Absente du
-     registre : arrête-toi et propose `/backlog`. Story `retirée` ou `livrée`, ou dépendance pas encore terminée (sa
-     feature n'est pas commitée) : dis-le et **⏸ ARRÊTE-TOI** jusqu'à ma confirmation. Le **slug** est celui de la story
+     registre : arrête-toi et propose `/backlog`. Story `retirée` ou `livrée`, ou dépendance pas encore **fusionnée**
+     dans `origin/<baseBranch>` (skill `backlog`, « Ordre recommandé » ; `node <kit>/skills/backlog/scripts/next-stories.mjs`
+     le dit) : dis-le — si elle est terminée mais pas fusionnée, avec le choix d'attendre la fusion ou de partir de sa
+     branche — et **⏸ ARRÊTE-TOI** jusqu'à ma confirmation. Le **slug** est celui de la story
      (champ `slug`) ; le périmètre par défaut est son champ `scope` (suggestion : confirme-le avec moi s'il n'est pas
      donné par `--back` / `--front`). Le texte qui suit l'identifiant complète la story, il ne la remplace pas.
      Story **hors version** : confirmation avant de commencer. Story **en partie faite** (champ `features`) : lis
@@ -43,6 +45,18 @@ début de la session) et le chemin de la référence d'architecture active : un 
      pas de réseau), signale-le et demande-moi si l'on continue.
    Tu ne fais jamais toi-même de `pull`, `stash`, `reset` ou `checkout` d'une autre branche pour « corriger » le point de départ.
    Si tout est bon, crée la branche `feature/<slug>` (`git checkout -b feature/<slug>`).
+   **Features en parallèle** (règle « Features en parallèle ») :
+   - **`--worktree`** (depuis le dépôt principal) : arbre propre, `git fetch origin <baseBranch>`, puis
+     `git worktree add ../<dossier du dépôt>-<id en minuscules> -b feature/<slug> origin/<baseBranch>` (dossier voisin ;
+     s'il existe déjà, arrête-toi). Tu ne fais **rien d'autre** dans le worktree : **⏸ ARRÊTE-TOI** en me donnant le chemin
+     du dossier, ce qu'il faut y préparer (copier `.env` et `.claude/settings.local.json` s'ils existent — fichiers non
+     suivis, que tu ne lis pas ; `npm ci` dans `<frontend>` si besoin) et la suite : ouvrir Claude dans ce dossier et
+     relancer `/feature --story <id>` (sans `--worktree`).
+   - **Dans un worktree secondaire** (`git rev-parse --git-dir` différent de `git rev-parse --git-common-dir`) : on ne peut
+     pas y être sur `<baseBranch>` (Git l'interdit dans deux dossiers). Le point de départ est bon si l'arbre est propre,
+     la branche courante est `feature/<slug>` de cette story et `HEAD` est exactement `origin/<baseBranch>` à jour
+     (`git rev-list --count HEAD..origin/<baseBranch>` et `origin/<baseBranch>..HEAD` valent `0` après le fetch) : la
+     branche n'est pas recréée. Sinon, arrête-toi comme ci-dessus.
    **En reprise** (ne décide jamais seul de la branche) : si la première partie est **déjà fusionnée** dans `origin/<baseBranch>` (son commit en est un
    ancêtre : `git merge-base --is-ancestor <commit> origin/<baseBranch>`), mêmes vérifications, puis nouvelle branche
    `feature/<slug>-front` (ou `-back`) depuis `baseBranch` à jour. Si elle **n'est pas encore fusionnée**, dis-le et
@@ -154,6 +168,16 @@ début de la session) et le chemin de la référence d'architecture active : un 
       - la reprise : continuer tout de suite sur cette branche, ou plus tard (par moi ou un autre développeur, après
         poussée et fusion de cette partie) avec `/feature --resume <slug> --front` (ou `--back`).
       Frontend terminé avant le backend : une fois le backend commité, propose `/integrate <slug>`.
+5 bis. **Avant la clôture, si `origin/<baseBranch>` a avancé** depuis le point de départ (`git fetch`, puis
+   `git rev-list --count HEAD..origin/<baseBranch>` différent de `0`, cas courant avec des features en parallèle) :
+   propose-moi `git rebase origin/<baseBranch>` (jamais sans mon accord), puis, une fois fait :
+   - **migrations Flyway** : liste les migrations ajoutées par la branche (`git diff --name-only --diff-filter=A
+     origin/<baseBranch>...HEAD`, fichiers `V<n>__*.sql`) et la plus haute version de chaque dossier de migrations dans
+     `origin/<baseBranch>` (`git ls-tree -r --name-only origin/<baseBranch> -- <dossier>`). Une version déjà prise ou
+     inférieure à la plus haute → renumérotation proposée (`git mv`, numéros suivants libres), puis suite de tests ;
+   - **fichiers partagés** (`docs/decisions.md`, `docs/architecture/overview.md`, `docs/backlog/backlog.json`,
+     `docs/design/design.json`, `CLAUDE.md`) : la clôture préparée (étape 5 c ter) est **refaite sur la version à jour**
+     (numéros `D-<n>` suivant le dernier de `develop`, schéma fusionné, pas écrasé).
 6. **Clôture** : donne-moi un résumé court (règle « Économie de tokens ») — parties terminées et restantes, tests,
    verdict, décisions ajoutées au registre —, la commande pour pousser la branche et le **texte de la PR** prêt à coller
    (titre, objet, contenu, décisions, reports). Propose `/clear` une fois la branche poussée.

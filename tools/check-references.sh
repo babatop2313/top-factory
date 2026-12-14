@@ -180,7 +180,18 @@ if grep -qE "^import .* from '[^n][^o]" "$root/skills/backlog/scripts/read-backl
    || grep -qE "require\(|from '(exceljs|xlsx|mammoth|pdf)" "$root/skills/backlog/scripts/read-backlog.mjs" 2>/dev/null; then
   echo "   ✗ read-backlog.mjs : seuls les modules node: sont permis (aucune dépendance npm)"; errors=$((errors+1))
 fi
-for k in '--resume' '## Avancement' 'Design — facultatif' '--story'; do
+# Ordre recommandé : règle unique (recommend.cjs), sans dépendance ni accès au disque, recopiée par le tableau de bord.
+for f in skills/backlog/scripts/recommend.cjs skills/backlog/scripts/next-stories.mjs; do
+  [ -f "$root/$f" ] || { echo "   ✗ $f absent"; errors=$((errors+1)); }
+done
+if grep -qE "require\(|import |</" "$root/skills/backlog/scripts/recommend.cjs" 2>/dev/null; then
+  echo "   ✗ recommend.cjs : ni require, ni import, ni « </ » (recopié dans la page du tableau de bord)"; errors=$((errors+1))
+fi
+if grep -E "^import .* from '" "$root/skills/backlog/scripts/next-stories.mjs" 2>/dev/null | grep -qvE "from 'node:"; then
+  echo "   ✗ next-stories.mjs : seuls les modules node: sont permis (aucune dépendance npm)"; errors=$((errors+1))
+fi
+grep -qF 'recommend.cjs' "$root/hooks/scripts/dashboard.sh" || { echo "   ✗ dashboard.sh : règle d'ordre du backlog non recopiée"; errors=$((errors+1)); }
+for k in '--resume' '## Avancement' 'Design — facultatif' '--story' '--worktree'; do
   grep -qF -- "$k" "$root/commands/feature.md" || { echo "   ✗ commands/feature.md : « $k » manquant"; errors=$((errors+1)); }
 done
 # Règles du frontend : format « segment :: regex :: message », au moins une règle.

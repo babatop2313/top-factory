@@ -38,6 +38,25 @@ project_root() {
   norm_path "${CLAUDE_PROJECT_DIR:-$(pwd)}"
 }
 
+# Racine du dépôt principal quand le projet est ouvert dans un worktree Git secondaire (features en parallèle) ;
+# sinon la racine du projet. Le journal et le tableau de bord rangent ainsi les features d'un worktree dans le projet
+# principal. Ne sert qu'à identifier le projet : les fichiers se lisent toujours dans project_root.
+main_root() {
+  local r c; r="$(project_root)"
+  c="$(cd "$r" 2>/dev/null && git rev-parse --git-common-dir 2>/dev/null)" || { printf '%s' "$r"; return; }
+  c="${c%$'\r'}"
+  case "$c" in ''|.git) printf '%s' "$r"; return ;; esac
+  c="$(cd "$r" 2>/dev/null && cd "$c" 2>/dev/null && pwd)" || { printf '%s' "$r"; return; }
+  [ "$(basename "$c")" = ".git" ] || { printf '%s' "$r"; return; }
+  c="$(norm_path "$(dirname "$c")")"
+  if [ "$c" != "$r" ] && [ -f "$c/.claude/factory.json" ]; then printf '%s' "$c"; else printf '%s' "$r"; fi
+}
+# Nom du worktree secondaire (dernier élément de son chemin), vide dans le dépôt principal.
+worktree_name() {
+  local m r; m="$(main_root)"; r="$(project_root)"
+  [ "$m" = "$r" ] || printf '%s' "${r##*/}"
+}
+
 # Racine du kit, déduite de l'emplacement des scripts (aucune variable d'environnement requise) :
 #   mode plugin : <plugin>/hooks/scripts/lib.sh  →  <plugin>
 #   mode copie  : <projet>/.claude/hooks/lib.sh  →  <projet>/.claude

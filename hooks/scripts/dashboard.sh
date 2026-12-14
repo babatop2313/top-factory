@@ -204,12 +204,24 @@ while IFS=$'\t' read -r id p; do
   if [ -f "$home/events/$id.jsonl" ]; then
     tail -n 2500 "$home/events/$id.jsonl" | jq -cs '[.[] | objects]' > "$work/ev.json" 2>/dev/null || echo '[]' > "$work/ev.json"
   fi
-  exists=false; br=""; last=""
+  exists=false; br=""; last=""; merged=null
   echo '[]' > "$work/specs.json"; echo '[]' > "$work/docs.json"; echo 'null' > "$work/design.json"
   if [ -d "$p" ]; then
     exists=true
     br=$(git -C "$p" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
     last=$(git -C "$p" log -1 --format='%s|%cI' 2>/dev/null | cut -c1-200 || true)
+    # Features fusionnées : plans présents dans origin/<baseBranch> (sinon <baseBranch> local), selon le dernier fetch.
+    # Aucun fetch ici (page générée hors ligne, sans attente). null = fusions inconnues.
+    base=$(jq -r --arg id "$id" '.[$id].baseBranch // "develop"' "$reg" 2>/dev/null | tr -d '\r')
+    case "$base" in ''|*[!A-Za-z0-9._/-]*) base=develop ;; esac
+    for r in "origin/$base" "$base"; do
+      if git -C "$p" rev-parse --verify -q "$r^{commit}" >/dev/null 2>&1; then
+        merged=$(git -C "$p" ls-tree --name-only "$r" docs/specs/ 2>/dev/null | tr -d '\r' \
+          | sed -n -E 's#^docs/specs/(.+)-plan\.md$#\1#p' | jq -Rcs 'split("\n") | map(select(length > 0))[0:2000]' 2>/dev/null)
+        [ -n "$merged" ] || merged=null
+        break
+      fi
+    done
     prof "  git"
     collect_docs
     prof "  documents"
@@ -245,8 +257,8 @@ while IFS=$'\t' read -r id p; do
   fi
   jq -cn --arg id "$id" --slurpfile r "$reg" --slurpfile ev "$work/ev.json" --slurpfile specs "$work/specs.json" \
         --slurpfile docs "$work/docs.json" --slurpfile design "$work/design.json" --slurpfile dtool "$work/dtool.json" --slurpfile backlog "$work/backlog.json" \
-        --argjson exists "$exists" --arg br "$br" --arg last "$last" \
-    '$r[0][$id] + {id: $id, exists: $exists, branch: $br, lastCommit: $last,
+        --argjson exists "$exists" --arg br "$br" --arg last "$last" --argjson merged "$merged" \
+    '$r[0][$id] + {id: $id, exists: $exists, branch: $br, lastCommit: $last, merged: $merged,
                    specs: $specs[0], docs: $docs[0], design: $design[0], designTool: $dtool[0], backlog: $backlog[0], events: $ev[0]}' >> "$work/projects.jsonl" 2>>"$log" \
     || echo "$(date -u +%FT%TZ) projet $id ignoré (données illisibles)" >> "$log"
   prof "  fin"
@@ -391,6 +403,7 @@ cat <<'TF_HTML_END'
   .story-mini { padding: 14px 16px; display: grid; gap: 8px; text-decoration: none; }
   .story-mini:hover { border-color: var(--accent); }
   .story-mini .sid, .sid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--text-3); }
+  .reco-order { margin: 10px 0 0; padding-left: 26px; display: grid; gap: 6px; } .reco-order a { text-decoration: none; }
   .cmd-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
   .cmd-box code { font-size: 14px; flex: 1 1 260px; overflow-wrap: anywhere; }
   .cmd-full { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
@@ -603,6 +616,12 @@ cat <<'TF_HTML_END'
 <script id="data" type="application/json">
 TF_HTML_END
 cat "$work/data.json"
+cat <<'TF_HTML_END'
+</script>
+<script>
+TF_HTML_END
+# Règle d'ordre du backlog, partagée avec /backlog (skills/backlog/scripts/recommend.cjs) : recopiée telle quelle.
+sed 's#</#<\\/#g' "$(kit_root)/skills/backlog/scripts/recommend.cjs" 2>/dev/null || echo 'function tfRecommend() { return { now: [], ready: [], together: [], order: [] }; }'
 cat <<'TF_HTML_END'
 </script>
 <script>
@@ -1371,10 +1390,11 @@ const ICONS = {"chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "layout-grid": "
     return c + ' ' + parts.join(' ');
   }
   function storyCard(p, s) {
-    const st = storyState(p, s);
+    const st = storyState(p, s), rx = p.backlog ? recoOf(p).byId[s.id] : null;
     return `<a class="card story-mini" href="${storyHref(p, s)}">
       <div class="row between"><span class="sid">${esc(s.id)}</span><span class="pill tone-${st.tone}">${icon(st.ic, 'sm')}${esc(st.label)}</span></div>
       <b>${esc(s.title || '(sans titre)')}</b>
+      ${rx ? `<div><span class="pill tone-${readyTone(rx)}">n° ${rx.rank} · ${esc(readyLabel(rx))}</span></div>` : ''}
       <div class="chips">${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">${esc(s.priority)}</span>` : ''}${s.estimate ? `<span class="chip">${esc(s.estimate)} pts</span>` : ''}${(s.dependsOn || []).length ? `<span class="chip">dépend de ${esc(s.dependsOn.join(', '))}</span>` : ''}</div></a>`;
   }
   function backlogCounts(p) {
@@ -1382,6 +1402,54 @@ const ICONS = {"chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "layout-grid": "
     ((p.backlog || {}).stories || []).forEach(s => { c[storyState(p, s).key]++; });
     c.open = c.todo + c.partial;   // à faire, dont celles faites en partie avant l'import
     return c;
+  }
+  // ---------- Ordre recommandé (règle partagée tfRecommend, skills/backlog/scripts/recommend.cjs) ----------
+  // État pour la recommandation : une dépendance n'est satisfaite que fusionnée dans la branche d'intégration
+  // (plan présent dans origin/<baseBranch>, champ merged). Fusions inconnues (merged null) : terminée = fusionnée.
+  function flowState(p) {
+    const known = Array.isArray(p.merged);
+    const isMerged = s => /^livr/i.test(s.status || '') || (known && p.merged.some(sl => storyMatch(s, sl)));
+    return s => {
+      const k = storyState(p, s).key;
+      if (k === 'done') return !known || isMerged(s) ? 'merged' : 'done';
+      if (k === 'todo' && isMerged(s)) return 'merged';
+      return k;
+    };
+  }
+  function recoOf(p) {
+    if (!p._reco) {
+      try { p._reco = tfRecommend((p.backlog || {}).stories || [], flowState(p)); }
+      catch (e) { p._reco = { now: [], ready: [], together: [], order: [] }; }
+      p._reco.byId = {}; p._reco.order.forEach(x => { p._reco.byId[x.story.id] = x; });
+    }
+    return p._reco;
+  }
+  const readyLabel = x => x.stuck ? 'dépendance circulaire ou introuvable'
+    : x.readiness.key === 'blocked' ? 'bloquée par ' + x.readiness.ids.join(', ')
+    : x.readiness.key === 'after-merge' ? 'prête dès la fusion de ' + x.readiness.ids.join(', ') : 'prête';
+  const readyTone = x => x.stuck ? 'rose' : x.readiness.key === 'ready' ? 'emerald' : x.readiness.key === 'after-merge' ? 'sky' : 'slate';
+  function recoCard(p, x) {
+    const s = x.story, c = `${P}feature --story ${s.id}${scopeFlag(s.scope)}`;
+    return `<div class="card story-mini">
+      <div class="row between"><a class="sid" href="${storyHref(p, s)}">${esc(s.id)}</a>${s.priority ? `<span class="pill tone-${prioTone(s.priority)}">${esc(s.priority)}</span>` : ''}</div>
+      <a href="${storyHref(p, s)}"><b>${esc(s.title || '(sans titre)')}</b></a>
+      <div class="faint">${esc(modName(p.backlog, s.module))}${x.unlocks ? ` · débloque ${x.unlocks} stor${x.unlocks > 1 ? 'ies' : 'y'}` : ''}${s.estimate ? ` · ${esc(s.estimate)} pts` : ''}</div>
+      <div class="cmd-box"><code>${esc(c)}</code><button type="button" class="btn primary no-print" data-copy-text="${esc(c)}">${icon('copy', 'sm')} Copier</button><span class="copied" hidden>Copié !</span></div></div>`;
+  }
+  function recoBlock(p) {
+    const r = recoOf(p);
+    if (!r.order.length) return '';
+    const known = Array.isArray(p.merged);
+    const now = r.now.length ? `<div class="grid-3">${r.now.map(x => recoCard(p, x)).join('')}</div>`
+      : `<div class="callout tone-slate">${icon('clock')}<div>Aucune story prête : chacune attend une dépendance. ${(r.order.find(x => x.readiness.key === 'after-merge') || null) ? 'Fusionne les PR en attente pour en débloquer.' : 'Voir l\u2019ordre recommandé.'}</div></div>`;
+    const par = r.together.length ? `<div class="callout tone-sky" style="margin-top:12px">${icon('git-branch')}<div><b>En parallèle</b>, une session par worktree (modules différents) :
+        ${r.together.map(x => { const c = `${P}feature --story ${x.story.id} --worktree`; return `<div class="cmd-box" style="margin-top:6px"><code>${esc(c)}</code><button type="button" class="btn no-print" data-copy-text="${esc(c)}">${icon('copy', 'sm')} Copier</button><span class="copied" hidden>Copié !</span></div>`; }).join('')}
+        <span class="faint">Deux sessions à la fois au plus : la limite d'usage est partagée.</span></div></div>` : '';
+    return `<h2 class="section">${icon('rocket')} À prendre maintenant <span class="hint">· priorité, puis ce qui débloque le plus d'autres stories${known ? '' : ' · fusions inconnues (pas de branche d\u2019intégration trouvée)'}</span></h2>
+      ${now}${par}
+      <details style="margin-top:14px"><summary>Ordre recommandé (${r.order.length} stor${r.order.length > 1 ? 'ies' : 'y'} à faire)</summary>
+        <ol class="reco-order">${r.order.map(x => `<li><a href="${storyHref(p, x.story)}"><span class="sid">${esc(x.story.id)}</span> ${esc(x.story.title || '')}</a>
+          <span class="faint">· ${esc(modName(p.backlog, x.story.module))}</span> <span class="pill tone-${readyTone(x)}">${esc(readyLabel(x))}</span></li>`).join('')}</ol></details>`;
   }
   function viewBacklog(id) {
     const p = projects.find(x => x.id === id);
@@ -1402,6 +1470,7 @@ const ICONS = {"chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "layout-grid": "
         <div class="card kpi">${badge('check-check', 'emerald')}<div><b>${c.done}</b><span>terminées ou livrées</span></div></div>
         <div class="card kpi">${badge('layers', 'accent')}<div><b>${mods.length}</b><span>module${mods.length > 1 ? 's' : ''}</span></div></div></div>
       <p class="faint" style="margin:10px 0 0">${b.title ? esc(b.title) + ' · ' : ''}${src.file ? 'source ' + esc(src.file) + ' · ' : ''}${src.updated || src.imported ? 'mis à jour le ' + esc(src.updated || src.imported) + ' · ' : ''}mise à jour : <code>${esc(P)}backlog &lt;nouveau fichier&gt;</code>${c.later ? ` · ${c.later} hors version` : ''}${c.removed ? ` · ${c.removed} retirée${c.removed > 1 ? 's' : ''}` : ''}</p>
+      ${recoBlock(p)}
       ${mods.length > 1 ? `<div class="mod-chips no-print">${mods.map((m, i) => `<a class="chip" href="#/projet/${pid}/backlog" data-scroll="mod-${i}">${esc(modName(b, m))} · ${b.stories.filter(s => s.module === m).length}</a>`).join('')}</div>` : ''}
       ${mods.map((m, i) => { const list = b.stories.filter(s => s.module === m); const desc = ((b.modules || []).find(x => x.id === m) || {}).description;
         return list.length ? `<h2 class="section" id="mod-${i}">${icon('layers')} ${esc(modName(b, m))} <span class="hint">· ${list.length} stor${list.length > 1 ? 'ies' : 'y'}${desc ? ' · ' + esc(desc) : ''}</span></h2>
@@ -1442,7 +1511,8 @@ const ICONS = {"chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "layout-grid": "
           <div class="card story-pane">
             <p style="margin-top:0">Copie la commande et colle-la dans Claude, à la racine du projet. Elle lit la story dans <code>docs/backlog/backlog.json</code> : spec, plan et branche <span class="mono">feature/${esc(s.slug || '…')}</span>.</p>
             <div class="cmd-box"><code>${esc(short)}</code><button type="button" class="btn primary no-print" data-copy-text="${esc(short)}">${icon('copy', 'sm')} Copier</button><span class="copied" hidden>Copié !</span></div>
-            ${(() => { const wait = (s.dependsOn || []).filter(d => { const ds = b.stories.find(x => x.id === d); return ds && storyState(p, ds).key !== 'done'; });
+            ${(() => { const rx = recoOf(p).byId[s.id]; if (rx && rx.readiness.key !== 'ready') return `<div class="callout tone-${rx.readiness.key === 'after-merge' ? 'sky' : 'amber'}" style="margin-top:12px">${icon(rx.readiness.key === 'after-merge' ? 'git-pull-request' : 'triangle-alert')}<div>${rx.readiness.key === 'after-merge' ? `Prête dès la <b>fusion</b> de ${esc(rx.readiness.ids.join(', '))} dans la branche d'intégration (PR à fusionner, puis <code>git pull</code>).` : `Bloquée par <b>${esc(rx.readiness.ids.join(', '))}</b>, pas encore fusionnée${rx.readiness.ids.length > 1 ? 's' : ''} : Claude te le signalera avant de commencer.`}</div></div>`; if (rx) return '';
+              const wait = (s.dependsOn || []).filter(d => { const ds = b.stories.find(x => x.id === d); return ds && storyState(p, ds).key !== 'done'; });
               return wait.length ? `<div class="callout tone-amber" style="margin-top:12px">${icon('triangle-alert')}<div>Dépend de <b>${esc(wait.join(', '))}</b>, pas encore terminée${wait.length > 1 ? 's' : ''} : Claude te le signalera avant de commencer.</div></div>` : ''; })()}
             <p class="faint" style="margin:12px 0 6px">Périmètre${sc ? ' — suggestion du backlog : <b>' + esc(choices.find(x => x[0] === sc)[1]) + '</b>' : ''} :</p>
             <div class="choice-row no-print">${choices.map(([k, lbl, ic]) => { const t = storyCommand(s, k === 'both' ? '' : k, false, b); return `<button type="button" class="btn${k === (sc || 'both') ? ' primary' : ''}" data-copy-text="${esc(t)}" title="${esc(t)}">${icon(ic, 'sm')} ${esc(lbl)}</button>`; }).join('')}<span class="copied" hidden>Copié !</span></div>

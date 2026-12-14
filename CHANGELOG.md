@@ -1,5 +1,23 @@
 # Changelog
 
+## v4.13.0 — Ordre recommandé du backlog, features en parallèle
+Mettre à jour le plugin ; rien à faire dans les projets. Pour voir les fusions à jour : `git fetch origin <baseBranch>`.
+
+- **Ordre recommandé** (règle unique `skills/backlog/scripts/recommend.cjs`) : une dépendance n'est satisfaite que
+  **fusionnée** dans `origin/<baseBranch>` (plan présent) ; chaque story est prête, « prête dès la fusion de » ou
+  « bloquée par » ; ordre par priorité, puis stories débloquées (chemin critique), puis estimation ; tri topologique,
+  dépendances circulaires ou introuvables signalées.
+- **Tableau de bord**, onglet Backlog : « À prendre maintenant » (3 stories, commande à copier), stories
+  parallélisables (modules différents, `--worktree`), ordre complet ; rang et disponibilité sur chaque story.
+- **`/backlog`** sans fichier : `node <kit>/skills/backlog/scripts/next-stories.mjs` (Node seul, rien d'écrit), même règle.
+- **`/feature --story <id> --worktree`** : prépare un worktree voisin sur la branche de la story ; `/feature` accepte de
+  démarrer dans un worktree secondaire ; une dépendance non fusionnée est signalée.
+- **Avant la PR** (étape 5 bis) : rebase proposé si `origin/<baseBranch>` a avancé, contrôle des numéros de migration
+  Flyway, fichiers partagés (`decisions.md`, schéma, backlog, design, `CLAUDE.md`) mis à jour sur la version à jour.
+- **Règle « Features en parallèle »** : un worktree et une session par feature, stories prêtes de modules différents,
+  deux à la fois au plus, `.env` copié par l'humain, application lancée dans un seul dossier à la fois.
+- **Journal** : une session ouverte dans un worktree est rangée dans le projet principal (champ `worktree`).
+
 ## v4.12.0 — Moins d'allers-retours dans `/feature`
 Mettre à jour le plugin. Projets existants : rien d'obligatoire ; `docs/decisions.md` se crée à la prochaine feature.
 Projet qui utilise `multitenant-schema` sur l'ancien modèle (un seul champ de statut, 401 sans claim tenant) : comparer
