@@ -27,8 +27,10 @@ root=$(project_root)
 
 home="${TOP_FACTORY_HOME:-$HOME/.top-factory}"
 mkdir -p "$home/events" 2>/dev/null || exit 0
-name=${root##*/}
-ck=$(printf '%s' "$root" | cksum); pid="${name//[^A-Za-z0-9._-]/-}-${ck%% *}"
+# Worktree secondaire (features en parallèle) : rangé dans le projet principal, avec le nom du worktree.
+proj=$(main_root); wt=""; [ "$proj" = "$root" ] || wt="${root##*/}"
+name=${proj##*/}
+ck=$(printf '%s' "$proj" | cksum); pid="${name//[^A-Za-z0-9._-]/-}-${ck%% *}"
 branch=$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 # Un seul programme par champ lu (sous Windows, chaque programme lancé coûte 30 à 50 ms) : chaîne <<<, troncature dans jq.
 j() { jq -r "($1 // empty) | if type == \"string\" then .[0:2000] else . end" <<< "$input" 2>/dev/null; }
@@ -164,8 +166,9 @@ TZ=UTC0 printf -v ts '%(%Y-%m-%dT%H:%M:%SZ)T' -1 2>/dev/null || ts=$(date -u +%Y
 case "$ts" in 20*Z) ;; *) ts=$(date -u +%Y-%m-%dT%H:%M:%SZ) ;; esac
 file="$home/events/$pid.jsonl"
 jq -cn --arg ts "$ts" --arg k "$ev" --arg t "$title" --arg d "$detail" --arg b "$branch" --arg s "$(j .session_id)" \
-  --arg ag "$a" --arg aid "$aid" --argjson files "${files_json:-null}" --arg nf "${nfiles:-}" \
+  --arg ag "$a" --arg aid "$aid" --argjson files "${files_json:-null}" --arg nf "${nfiles:-}" --arg wt "$wt" \
   '{ts: $ts, kind: $k, title: $t, detail: $d, branch: $b, session: $s}
+    + (if $wt != "" then {worktree: $wt} else {} end)
     + (if $aid != "" then {agentId: $aid} else {} end)
     + (if $files != null then {files: $files, nfiles: ($nf | tonumber? // ($files | length))} else {} end)
     + (if ($ag | startswith("cmd:")) then {command: ($ag | ltrimstr("cmd:"))} elif $ag != "" then {agent: $ag} else {} end)' \
@@ -181,7 +184,7 @@ reg="$home/projects.json"
 [ -s "$reg" ] || printf '{}' > "$reg"
 cfg="$root/.claude/factory.json"
 tmp="$reg.$$.tmp"
-if jq --arg id "$pid" --arg n "$name" --arg p "$root" --arg ts "$ts" --arg v "$(kit_version)" \
+if jq --arg id "$pid" --arg n "$name" --arg p "$proj" --arg ts "$ts" --arg v "$(kit_version)" \
       --slurpfile f "$cfg" \
       '.[$id] = {name: $n, path: $p, lastSeen: $ts, kit: $v,
                  architecture: ($f[0].architecture // ""), backend: ($f[0].backend // "backend"),

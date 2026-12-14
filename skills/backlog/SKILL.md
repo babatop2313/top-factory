@@ -142,8 +142,23 @@ Story **en partie faite** (`features`) : la spec et le plan de ces features sont
 traite que ce qui manque (et les écarts avec la story), en citant la spec existante ; la branche reste `feature/<slug>`
 de la story. Story **hors version** : confirmation demandée avant de commencer.
 
+## Ordre recommandé
+Règle **unique**, dans `scripts/recommend.cjs`, appliquée par le tableau de bord (recopiée dans la page) et par
+`/backlog` sans fichier (`node <kit>/skills/backlog/scripts/next-stories.mjs`, qui lit le projet sans rien écrire) :
+- une dépendance n'est satisfaite que **fusionnée** dans la branche d'intégration : plan `docs/specs/<slug>-plan.md`
+  présent dans `origin/<baseBranch>` (selon le dernier fetch ; à défaut `<baseBranch>` local), ou story `livrée` ;
+- chaque story à faire est **prête**, **prête dès la fusion de** (dépendance terminée, PR pas encore fusionnée) ou
+  **bloquée par** (dépendance pas terminée) ;
+- ordre : priorité, puis nombre de stories qu'elle débloque (chemin critique), puis plus petite estimation, puis
+  ordre du backlog ; l'ordre complet est un tri topologique (une dépendance circulaire ou introuvable est signalée en fin
+  de liste) ;
+- **à prendre maintenant** : les 3 premières prêtes ; **en parallèle** : jusqu'à 3 stories prêtes de modules différents
+  (une session par worktree, `/feature --story <id> --worktree`), seulement s'il y en a au moins 2.
+Modifier la règle : `recommend.cjs` seulement, puis `bash tools/test-hooks.sh` (cas d'essai).
+
 ## Tableau de bord
-Onglet **Backlog** du projet : modules et stories, avec leur état (à faire, en partie faite, en cours, terminée, livrée,
+Onglet **Backlog** du projet : **à prendre maintenant**, stories parallélisables et ordre recommandé (rang et
+disponibilité sur chaque story), puis modules et stories, avec leur état (à faire, en partie faite, en cours, terminée, livrée,
 hors version, retirée) et les stories écartées, et une
 page par story avec la commande `/feature --story <id>` prête à copier (et la version complète, avec le texte de la
 story, pour une session sans le registre). Les stories à faire figurent aussi dans « Features du projet ».

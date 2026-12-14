@@ -80,6 +80,15 @@
   `spec-writer` et `architect` avant d'écrire ; complété par l'orchestrateur après chaque validation (une ligne par
   décision : `D-<n> — <décision> — <raison> (<feature>, <date>)`), fichier créé s'il n'existe pas. Une décision ne
   change qu'avec l'accord de l'humain, et la ligne garde la trace de l'ancienne.
+- **Features en parallèle** : une feature par **worktree Git** (dossier voisin, `/feature --story <id> --worktree`) et
+  une session Claude par dossier ; jamais deux features dans le même dossier. Seulement des stories **prêtes** et de
+  **modules différents** (ordre recommandé du backlog, skill `backlog`) ; **deux à la fois au plus** (la limite d'usage
+  de l'humain est partagée). Dans un worktree : `.env` et `.claude/settings.local.json` sont absents (non suivis) — c'est
+  l'humain qui les copie ; les tests (Testcontainers, ports aléatoires) tournent sans conflit, mais l'application
+  (`spring-boot:run`, `ng serve`) se lance **dans un seul dossier à la fois**, ou sur d'autres ports annoncés à l'humain
+  (`--server.port=8081`, `ng serve --port 4201` avec la cible du proxy adaptée, sans la commiter). Avant la PR :
+  rebase sur `origin/<baseBranch>`, contrôle des numéros de migration Flyway, fichiers partagés mis à jour sur la
+  version à jour (`/feature`, étape 5 bis). Après la fusion : `git worktree remove <dossier>` (proposé à l'humain).
 - **Design** : passer par le design est **le choix de l'humain**, écran par écran ; la factory vérifie ce qui existe et
   **recommande**, elle ne lance pas le designer d'office. Un design validé s'implémente fidèlement ; un design seulement
   proposé ne s'implémente jamais ; un écran qui existe déjà n'est pas refait, il est branché sur l'API (skill `design`).
@@ -157,7 +166,8 @@
 | `/update-architecture-test` | Après une mise à jour du kit : recopie `ArchitectureTest` depuis la référence active |
 | `/feature <besoin>` | Point de départ vérifié → spec → plan (et ordre du code) → design au choix → code, tests, revue par partie |
 | `/feature --story <id> [--back \| --front]` | Démarre la feature d'une user story du backlog (`docs/backlog/backlog.json`) |
-| `/backlog [fichier]` | Importe ou met à jour le backlog (Excel, CSV, Word, Markdown, PDF) ; sans fichier, fait le point |
+| `/feature --story <id> --worktree` | Prépare un worktree (dossier voisin, branche de la story) pour une feature en parallèle |
+| `/backlog [fichier]` | Importe ou met à jour le backlog (Excel, CSV, Word, Markdown, PDF) ; sans fichier, stories à prendre maintenant, parallélisables et ordre recommandé |
 | `/feature --resume <slug> [--back \| --front]` | Reprend la partie restante d'une feature (spec, plan et contrat réutilisés) |
 | `/architecture [modification]` | Schéma d'architecture global (Mermaid) proposé par l'architecte, mis à jour après chaque intégration, visible dans le tableau de bord |
 | `/dashboard [prune\|notifications]` | Ouvre le tableau de bord de tous les projets ; réglages des notifications |

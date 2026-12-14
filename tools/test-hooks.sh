@@ -694,6 +694,45 @@ if command -v node >/dev/null 2>&1; then
 else
   echo "  (lecteur de backlog non testé : Node absent)"
 fi
+# v4.13 : ordre recommandé du backlog (règle partagée recommend.cjs, /backlog et tableau de bord) ; features en
+# parallèle (worktree rangé dans le projet principal).
+R="$T/reco"; rm -rf "$R" "$T/reco-wt"; mkdir -p "$R/docs/backlog" "$R/docs/specs" "$R/.claude"
+git -C "$R" init -q 2>/dev/null; git -C "$R" checkout -q -b develop 2>/dev/null
+printf '{"baseBranch":"develop","architecture":"hexagonal"}' > "$R/.claude/factory.json"
+printf '%s' '{"modules":[],"stories":[
+ {"id":"CLI-01","module":"transverse","title":"Socle","priority":"haute","estimate":"8","slug":"cli-01-socle"},
+ {"id":"CLI-02","module":"transverse","title":"Auth","priority":"haute","estimate":"5","dependsOn":["CLI-01"],"slug":"cli-02-auth"},
+ {"id":"CLI-03","module":"plateforme","title":"Clinique","priority":"haute","estimate":"5","dependsOn":["CLI-01"]},
+ {"id":"CLI-05","module":"personnel","title":"Personnel","priority":"haute","dependsOn":["CLI-02"]},
+ {"id":"CLI-07","module":"patients","title":"Patient","priority":"haute","dependsOn":["CLI-02"]},
+ {"id":"CLI-08","module":"patients","title":"Recherche","priority":"haute","dependsOn":["CLI-07"]},
+ {"id":"CLI-50","module":"x","title":"Cycle A","priority":"basse","dependsOn":["CLI-51"]},
+ {"id":"CLI-51","module":"x","title":"Cycle B","priority":"basse","dependsOn":["CLI-50"]}]}' > "$R/docs/backlog/backlog.json"
+printf '## Avancement\n| Partie | État | Branche |\n|---|---|---|\n| Backend | terminé — 2026-12-11 | x |\n' > "$R/docs/specs/cli-01-socle-plan.md"
+git -C "$R" add -A >/dev/null 2>&1; git -C "$R" -c user.name=t -c user.email=t@t commit -qm init >/dev/null 2>&1
+if command -v node >/dev/null 2>&1; then
+  NS="$kit/skills/backlog/scripts/next-stories.mjs"
+  o=$(node "$NS" "$R" 2>&1)
+  ok 'printf "%s\n" "$o" | sed -n "/^À prendre/,/^$/p" | grep -E "^  CLI" | head -n 2 | cut -c3-8 | tr "\n" " " | grep -q "^CLI-02 CLI-03 $"' "ordre : CLI-01 fusionnée → CLI-02 (débloque le plus) puis CLI-03"
+  ok 'printf "%s" "$o" | grep -q "CLI-07 — Patient.*bloquée par CLI-02" && printf "%s" "$o" | grep -q "CLI-50.*dépendance circulaire" && printf "%s" "$o" | grep -q "CLI-03 --worktree"' "ordre : story bloquée, dépendance circulaire signalée, parallélisables proposées"
+  git -C "$R" checkout -q -b feature/cli-02-auth 2>/dev/null
+  printf '## Avancement\n| Partie | État | Branche |\n|---|---|---|\n| Backend | terminé — x | x |\n' > "$R/docs/specs/cli-02-auth-plan.md"
+  o=$(node "$NS" "$R" 2>&1)
+  ok 'printf "%s" "$o" | grep -q "CLI-07 — Patient.*prête dès la fusion de CLI-02" && printf "%s" "$o" | grep -q "CLI-02 — Auth · terminée, PR à fusionner"' "ordre : dépendance terminée mais pas fusionnée → « prête dès la fusion »"
+  rm -f "$R/docs/specs/cli-02-auth-plan.md"; git -C "$R" checkout -q develop 2>/dev/null; git -C "$R" branch -q -D feature/cli-02-auth 2>/dev/null
+else
+  echo "  (ordre recommandé non testé : Node absent)"
+fi
+printf '{"source":"startup"}' | CLAUDE_PROJECT_DIR="$R" bash "$H/events.sh" session_start
+bash "$H/dashboard.sh"
+RJ() { DJ | jq -c '[.projects[] | select(.name == "reco")][0]'; }
+ok '[ "$(RJ | jq -c .merged)" = "[\"cli-01-socle\"]" ] && grep -q "function tfRecommend" "$D" && grep -q "À prendre maintenant" "$D"' "tableau de bord : features fusionnées lues dans develop, règle d'ordre recopiée"
+if git -C "$R" worktree add -q "$T/reco-wt" -b feature/cli-03-clinique >/dev/null 2>&1; then
+  printf '{"source":"startup"}' | CLAUDE_PROJECT_DIR="$T/reco-wt" bash "$H/events.sh" session_start
+  ok '[ "$(jq -r "[.[] | select(.name == \"reco-wt\")] | length" "$TOP_FACTORY_HOME/projects.json")" = 0 ] && jq -r "[.[] | select(.name == \"reco\")][0].path" "$TOP_FACTORY_HOME/projects.json" | grep -q "/reco$" && tail -n 1 "$TOP_FACTORY_HOME"/events/reco-*.jsonl | jq -e ".worktree == \"reco-wt\" and .branch == \"feature/cli-03-clinique\"" >/dev/null' "worktree : session rangée dans le projet principal, avec le nom du worktree"
+  git -C "$R" worktree remove --force "$T/reco-wt" >/dev/null 2>&1
+fi
+rm -rf "$R" "$T/reco-wt" "$TOP_FACTORY_HOME"/events/reco-*.jsonl; jq 'with_entries(select(.value.name != "reco"))' "$TOP_FACTORY_HOME/projects.json" > "$T/pj" && mv "$T/pj" "$TOP_FACTORY_HOME/projects.json"
 out=$(printf '%s' '{"prompt":"/top-factory:feature Catalogue --front avec mot de passe secret"}' | bash "$H/events.sh" prompt)
 ok '[ "$(evlast .command)" = feature ] && [ "$(evlast .detail)" = "périmètre : frontend" ] && ! tail -n 1 "$TOP_FACTORY_HOME"/events/*.jsonl | grep -q secret' "commande de la factory reconnue (nom et périmètre seulement, jamais le texte)"
 printf '%s' '{"prompt":"/top-factory:feature --story US-03 --back Emprunter, mot de passe secret"}' | bash "$H/events.sh" prompt
