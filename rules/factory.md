@@ -65,6 +65,21 @@
   commence par « ⏸ »** et dit précisément ce qui est attendu, par exemple : « ⏸ En attente de ta validation : le design
   des écrans catalogue-list et catalogue-register-dialog. » Ce symbole déclenche la notification et le panneau de
   réponse du tableau de bord ; sans lui, l'humain n'est pas prévenu.
+- **Décision ou défaut** : avant de s'arrêter sur une question, la classer.
+  - **Décision requise** (s'arrête) : elle change le contrat d'API, la sécurité ou l'isolement des données, un choix
+    difficile à défaire (schéma, format public, nommage d'un état), le périmètre, ou elle contredit la story, la spec,
+    le cadrage ou `docs/decisions.md`.
+  - **Défaut appliqué** (ne s'arrête pas) : tout le reste. L'agent choisit l'option recommandée, l'écrit en une ligne
+    (« choix — raison ») dans la liste « Défauts appliqués », et l'humain ne répond que s'il veut en changer.
+  Un arrêt présente d'abord les décisions requises (3 à 5 en général, numérotées, chacune avec la recommandation),
+  puis les défauts appliqués. Une question dont la réponse est déjà dans `docs/decisions.md` ne se pose pas.
+- **Un seul tour par validation** : après les réponses de l'humain, l'agent les intègre et continue. Il ne revient avec
+  des « choix à confirmer » que si une réponse en contredit une autre ou crée une décision requise nouvelle.
+- **Registre des décisions du projet** (`docs/decisions.md`) : les choix qui valent pour tout le projet et pas pour une
+  seule feature (codes d'erreur, format des erreurs, règles des jetons, conventions d'état, nommage). Lu par
+  `spec-writer` et `architect` avant d'écrire ; complété par l'orchestrateur après chaque validation (une ligne par
+  décision : `D-<n> — <décision> — <raison> (<feature>, <date>)`), fichier créé s'il n'existe pas. Une décision ne
+  change qu'avec l'accord de l'humain, et la ligne garde la trace de l'ancienne.
 - **Design** : passer par le design est **le choix de l'humain**, écran par écran ; la factory vérifie ce qui existe et
   **recommande**, elle ne lance pas le designer d'office. Un design validé s'implémente fidèlement ; un design seulement
   proposé ne s'implémente jamais ; un écran qui existe déjà n'est pas refait, il est branché sur l'API (skill `design`).

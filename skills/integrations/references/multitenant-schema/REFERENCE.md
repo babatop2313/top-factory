@@ -32,12 +32,25 @@ app:
     schema-prefix: t_              # schémas des tenants : t_<code>
     jwt-claim: tenant              # claim du JWT qui porte le code du tenant
 ```
-- **Deux jeux de migrations** : `db/migration/platform` (table `tenant` : code, nom, schéma, statut, date de création)
-  et `db/migration/tenant` (tables métier, appliquées à **chaque** schéma de tenant).
-- **Démarrage** : migrer le schéma plateforme, puis, pour chaque tenant actif,
+- **Deux jeux de migrations** : `db/migration/platform` (table `tenant` : code, nom, schéma, `status`,
+  `schema_state`, date de création) et `db/migration/tenant` (tables métier, appliquées à **chaque** schéma de tenant).
+- **Deux champs d'état, jamais un seul** (vérifié sur 100T : un champ unique faisait repasser « actif » une clinique
+  suspendue après une migration réussie) :
+  - `status` (`ACTIVE`, `SUSPENDED`) : statut commercial, écrit **seulement** par les cas d'usage de la plateforme ;
+  - `schema_state` (`CREATING`, `READY`, `FAILED`) : état du schéma, écrit **seulement** par le lanceur de migrations,
+    en compare-and-set (mise à jour seulement si l'état n'a pas changé entre-temps).
+  Accès accordé seulement si `ACTIVE` **et** `READY` ; la règle de combinaison est écrite à **un seul endroit** (test
+  ArchUnit : aucune autre classe n'utilise les constantes des deux enums).
+- Contrainte en base sur le format du schéma, indépendante du préfixe configurable :
+  `CHECK (schema_name ~ '^[a-z][a-z0-9_]{0,62}$')`, en plus de la vérification dans le code.
+- **Démarrage** : migrer le schéma plateforme, puis, pour chaque tenant `ACTIVE` **ou** `SUSPENDED` (un tenant suspendu
+  ne doit pas garder un schéma en retard le jour de sa réactivation),
   `Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration/tenant").load().migrate()`.
-- **Création d'un tenant** (use case de la plateforme) : enregistrer le tenant, créer son schéma, lancer ses
-  migrations ; en cas d'échec, le tenant reste au statut « en erreur », jamais « actif ».
+  Un tenant `FAILED` n'est **pas** relancé automatiquement (l'échec se rejouerait à chaque démarrage) : sa relance est
+  une action explicite du super-admin, et la procédure est écrite dans la doc du module plateforme.
+- **Création d'un tenant** (use case de la plateforme) : enregistrer le tenant (`schema_state = CREATING`), créer son
+  schéma, lancer ses migrations ; en cas d'échec, `FAILED`, jamais `READY`. La lecture et la validation de la ligne se
+  font **dans** le bloc qui gère les échecs : une ligne incohérente passe à `FAILED`, elle ne reste pas `CREATING`.
 - **Hibernate** (6.x et 7.x) : un `HibernatePropertiesCustomizer` (configuration) déclare
   `MultiTenancySettings.MULTI_TENANT_CONNECTION_PROVIDER` et `MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER`
   (`org.hibernate.cfg.MultiTenancySettings` ; ces constantes ne sont plus dans `AvailableSettings` en Hibernate 7).
@@ -60,7 +73,8 @@ app:
 
 ## Rôle dans l'architecture
 - `entrant-http` : un filtre de la configuration (après l'authentification Spring Security) lit le claim du JWT,
-  vérifie que le tenant existe et est actif, le place dans `TenantContext` et **le vide dans un `finally`**.
+  **résout** le code dans la table `tenant` (schéma, `status`, `schema_state` ; jamais le claim utilisé comme nom de
+  schéma), applique la règle d'accès, place le schéma dans `TenantContext` et **le vide dans un `finally`**.
   Contrôleurs, use cases et domaine n'en savent rien.
 - `sortant-persistance` : la persistance ne change pas (entités, repositories, adapters habituels) ; Hibernate route
   chaque session vers le bon schéma. Aucune entité ne porte de colonne `tenant_id`.
@@ -81,10 +95,16 @@ app:
   bouclent sur les tenants actifs et fixent `TenantContext` explicitement pour chacun (et le vident après).
 
 ## Résilience
-- Une migration qui échoue sur un tenant ne doit pas empêcher les autres de démarrer : le tenant passe « en erreur »,
-  ses requêtes sont refusées (503 avec un message clair), une alerte est levée.
-- Tenant inconnu, suspendu ou absent du JWT → requête refusée (401 ou 403), jamais d'exécution sur le schéma plateforme
-  ni sur un schéma par défaut.
+- Une migration qui échoue sur un tenant ne doit pas empêcher les autres de démarrer : son `schema_state` passe à
+  `FAILED`, ses requêtes sont refusées (503 avec un message clair), une alerte est levée.
+- Refus, jamais d'exécution sur le schéma plateforme ni sur un schéma par défaut (codes du `ProblemDetail`) :
+  | Cas | HTTP | `code` |
+  |---|---|---|
+  | jeton absent, invalide ou expiré | 401 | — (Spring Security) |
+  | jeton valide sans claim tenant (y compris super-admin sur une route de tenant) | 403 | `TENANT_MISSING` |
+  | code de tenant inconnu | 403 | `TENANT_UNKNOWN` |
+  | tenant `SUSPENDED` (prioritaire sur l'état du schéma) | 403 | `TENANT_SUSPENDED` |
+  | schéma pas `READY` | 503 | `TENANT_UNAVAILABLE` |
 - Connexion rendue au pool **toujours** remise sur le schéma plateforme, même après une exception : sinon la requête
   suivante d'un autre tenant pourrait viser le mauvais schéma.
 
@@ -100,7 +120,7 @@ app:
 
 ## Observabilité
 - Indicateur de santé `tenancy` (Actuator) : `DOWN` si le schéma plateforme n'est pas migré, détail du nombre de
-  tenants actifs et en erreur (jamais leurs noms dans une réponse publique).
+  tenants prêts et `FAILED` (jamais leurs noms dans une réponse publique ; détails non publics : `show-details: never`).
 - Le code du tenant est ajouté au contexte des logs (MDC `tenant`) par le filtre, et retiré ensuite.
 - Métriques étiquetées par tenant seulement pour un petit nombre de tenants (sinon cardinalité trop élevée).
 - Au démarrage : un log par tenant migré (version Flyway atteinte) ; alerte si un tenant est « en erreur ».
@@ -113,16 +133,23 @@ app:
 - Testcontainers PostgreSQL (configuration de l'intégration `postgresql`) ; le test crée deux tenants et leurs schémas.
 - **Test d'isolement obligatoire** : une donnée créée dans le tenant A est introuvable depuis le tenant B (lecture,
   recherche, mise à jour par identifiant → 404).
-- Test du filtre : JWT sans claim tenant → 401 ; tenant suspendu → 403 ; `TenantContext` vide après la requête,
+- Test du filtre : JWT sans claim tenant → 403 `TENANT_MISSING` ; tenant inconnu → 403 `TENANT_UNKNOWN`, y compris un
+  code forgé (`public`, `x; drop`) ; tenant suspendu → 403 ; schéma `FAILED` → 503 ; `TenantContext` vide après la requête,
   y compris quand elle se termine par une exception.
 - Test du fournisseur de connexions : la connexion rendue est revenue sur le schéma plateforme.
-- Test de création d'un tenant : schéma créé, migrations appliquées, statut « actif ».
+- Test de création d'un tenant : schéma créé, migrations appliquées, `schema_state = READY` ; échec réel (pas une
+  simulation) → `FAILED`. Une migration réussie ne change jamais `status`.
+- Test de la règle d'accès : toutes les combinaisons de `status` et `schema_state`.
+- Le test d'isolement passe par une **migration de test** (`src/test/resources/db/migration/tenant`), par le même
+  mécanisme Flyway, jamais par des tables créées en JDBC.
 - Tests de persistance des modules (`@DataJpaTest` ou `@SpringBootTest`) : ils fixent un tenant de test migré dans
   `TenantContext` avant chaque test et le vident après ; ils vérifient au passage que le mapping JPA correspond au schéma.
 - Un en-tête ou un paramètre de tenant envoyé par le client est ignoré (test du filtre).
 ## Grille de revue
 - Aucune référence au tenant (`TenantContext`, nom de schéma) dans le domaine ni dans la couche application.
-- Tenant tiré du JWT uniquement ; schéma validé ; aucune concaténation SQL avec le code du tenant.
+- Tenant tiré du JWT uniquement, résolu dans la table `tenant` ; schéma validé (code et contrainte en base) ; aucune
+  concaténation SQL avec le code du tenant.
+- `status` et `schema_state` séparés ; la migration n'écrit jamais `status` ; règle d'accès à un seul endroit.
 - `TenantContext` vidé dans un `finally` (filtre, tâches planifiées, traitements asynchrones).
 - Connexion remise sur le schéma plateforme à sa restitution.
 - Migrations `tenant` communes à tous, rapides ; `spring.flyway.enabled: false` et migration pilotée par le code.

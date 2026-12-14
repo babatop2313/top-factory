@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.12.0 — Moins d'allers-retours dans `/feature`
+Mettre à jour le plugin. Projets existants : rien d'obligatoire ; `docs/decisions.md` se crée à la prochaine feature.
+Projet qui utilise `multitenant-schema` sur l'ancien modèle (un seul champ de statut, 401 sans claim tenant) : comparer
+avec la référence mise à jour.
+
+Retour de CLI-01 sur 100T : six arrêts pour une feature backend, la plupart pour confirmer la proposition de l'agent.
+- **Décision ou défaut** (règles communes) : seules les décisions requises (contrat, sécurité, irréversible, périmètre,
+  contradiction) arrêtent ; le reste est appliqué et listé en une ligne, contestable.
+- **Un seul tour par validation** : plus de « choix à confirmer » après les réponses de l'humain, sauf contradiction.
+- **Registre `docs/decisions.md`** : les choix valables pour tout le projet ne se redemandent plus d'une feature à l'autre.
+- **Revue** : chaque remarque marquée `auto` ou `décision` ; les `auto` sont corrigées sans arrêt, puis suite de tests
+  complète ; la revue de suivi ne relit que les fichiers modifiés.
+- **Clôture avant le verdict** : schéma d'architecture, reports dans le backlog, procédure d'exploitation et registre
+  préparés sur la branche et validés avec le verdict ; texte de la PR fourni à la fin.
+- **Architecte** : vérifications ajoutées (un champ par information, ressource technique résolue et jamais utilisée
+  telle quelle, 401 / 403).
+- **`auth-token`** : section « Validation du jeton » (algorithme imposé, `exp` et `kid` obligatoires, secret vérifié au
+  démarrage, 401 / 403).
+- **`multitenant-schema`** : `status` et `schema_state` séparés, codes `TENANT_MISSING` / `TENANT_UNKNOWN` /
+  `TENANT_SUSPENDED` (403) et `TENANT_UNAVAILABLE` (503), contrainte de format du schéma, migration des tenants
+  suspendus au démarrage, relance explicite d'un tenant `FAILED`, tests correspondants.
+
 ## v4.11.0 — Économie de tokens
 Mettre à jour le plugin. Projets dont les maquettes intègrent des polices en base64 : les sortir dans
 `docs/design/mockups/assets/fonts.css` et les charger par `<link rel="stylesheet" href="assets/fonts.css">` (une fois).
