@@ -1,5 +1,25 @@
 # Changelog
 
+## v4.14.0 — Architecture `couche-ddd` (en couches + DDD pragmatique, couche puis module)
+Mettre à jour le plugin. Projets existants : rien à faire (`couche` et `hexagonal` sont inchangées).
+
+- **Nouvelle référence `couche-ddd`** : découpage par couche puis par module (`controller/<module>`, `service/<module>`,
+  `domain/<module>`, `repository/<module>`…), entités JPA = agrégats sans setter public, value objects `@Embeddable`,
+  services transactionnels, communication entre modules par la seule façade `service/<module>/<Module>Api` et ses DTO,
+  référence par identifiant entre modules.
+- **`ArchitectureTest`** : couches ancrées sur le package racine (pas de confusion avec `org.springframework.data.domain`),
+  modules isolés (slices sur le deuxième segment), `<Module>Api` réservée aux services, entités et `@Embeddable`
+  dans `domain`, pas de setter public sur une entité, `common` indépendant.
+- **Hook `guard-architecture`** : règles `rules.conf` adaptées au découpage couche puis module (`@Setter`/`@Data`
+  refusés dans le domaine) ; tests ajoutés dans `tools/test-hooks.sh`.
+- **`/init-architecture`** : la recherche d'un module existant suit la structure de la référence (module en premier
+  ou en deuxième segment).
+
+### À faire dans un projet existant
+- Rien. Pour **changer** l'architecture d'un projet (ex. 100T : `hexagonal` → `couche-ddd`), c'est une opération humaine :
+  tag d'archive, suppression du code Java et de l'ancien `ArchitectureTest`, modification de `.claude/factory.json`
+  à la main, puis `/top-factory:init-architecture <premier-module>`.
+
 ## v4.13.0 — Ordre recommandé du backlog, features en parallèle
 Mettre à jour le plugin ; rien à faire dans les projets. Pour voir les fusions à jour : `git fetch origin <baseBranch>`.
 

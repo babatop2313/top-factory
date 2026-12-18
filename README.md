@@ -15,7 +15,7 @@ Depuis la v4, le kit est un **plugin Claude Code** (`top-factory`), distribué p
 | Commandes | `/top-factory:feature` (ou `/feature` s'il n'y a pas de conflit) | `/feature` |
 
 ```
- .claude/factory.json  { "architecture": "couche" | "hexagonal" | …, "baseBranch": "develop",
+ .claude/factory.json  { "architecture": "couche" | "couche-ddd" | "hexagonal" | …, "baseBranch": "develop",
                          "backend": "backend", "frontend": "frontend" }      ← choisi par l'humain, verrouillé
           │
           ▼
@@ -47,6 +47,7 @@ Depuis la v4, le kit est un **plugin Claude Code** (`top-factory`), distribué p
 | Valeur dans `factory.json` | Architecture | Règle de dépendance |
 |---|---|---|
 | `couche` | En couches, découpée par fonctionnalité | `controller → service → repository → entity` |
+| `couche-ddd` | En couches + DDD pragmatique, découpée par couche puis par module (`service/patient`) | `controller → service → repository → domain` |
 | `hexagonal` | Hexagonale (ports & adapters) + clean architecture | `adapter → application → domain` |
 
 Pour en ajouter une (clean, monolithe modulaire…) : voir « Ajouter une architecture » plus bas.
@@ -70,7 +71,7 @@ Pour en ajouter une (clean, monolithe modulaire…) : voir « Ajouter une archit
 | `.claude-plugin/marketplace.json` | Marketplace `top` : ce dépôt distribue le plugin |
 | `agents/` | 6 sous-agents génériques |
 | `commands/` | `/init` (mode plugin), `/init-architecture`, `/update-architecture-test`, `/feature`, `/dashboard`, `/add-frontend`, `/add-integration`, `/add-mcp-server`, `/add-ci`, `/architecture`, `/backlog`, `/integrate`, `/design-project`, `/design-system`, `/design-screen`, `/design-improve`, `/design-link`, `/fix-bug`, `/review-mr` |
-| `skills/architecture/` | Aiguilleur + `references/couche`, `references/hexagonal`, `references/_template` |
+| `skills/architecture/` | Aiguilleur + `references/couche`, `references/couche-ddd`, `references/hexagonal`, `references/_template` |
 | `skills/conventions/` | Socle non négociable, profil `top`, options (mapping, lombok, errors, ids ; front-ui, front-forms) |
 | `skills/integrations/` | Une référence par technologie (postgresql, redis, mail, stockage-objet, rabbitmq, kafka) + vocabulaire des rôles |
 | `skills/angular-conventions/` | Socle frontend (structure, dépendances, authentification, erreurs, tests) + `rules.conf` |

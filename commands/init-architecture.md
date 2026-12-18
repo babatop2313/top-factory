@@ -16,6 +16,9 @@ Premier module : $ARGUMENTS
      (un package `<basePackage>.$ARGUMENTS` dans `<backend>/src/main/java/`) : **arrête-toi** sans rien modifier,
      il n'y a rien à initialiser ; les évolutions d'un module existant passent par `/feature`.
      Sinon, passe directement à l'étape 6 pour ce nouveau module.
+     Selon la section « Structure des packages » de la référence, le module peut être le premier segment
+     (`<basePackage>.$ARGUMENTS.…`) ou le deuxième (`<basePackage>.<couche>.$ARGUMENTS`, ex. `couche-ddd`) :
+     cherche-le à l'emplacement que la référence indique.
 3. Lis `<backend>/pom.xml` et détermine le package racine réel (`<basePackage>`).
 4. Ajoute au `pom.xml` (scope `test`) la dépendance `com.tngtech.archunit:archunit-junit5` si elle est absente.
    Si tu ne connais pas la dernière version avec certitude, mets une propriété `${archunit.version}` et signale-le-moi.
