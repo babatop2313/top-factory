@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.14.1 — Couches vides tolérées dans `ArchitectureTest` (`couche`, `couche-ddd`)
+Mettre à jour le plugin. Projets en `couche` ou `couche-ddd` : `/top-factory:update-architecture-test`
+(ou ajouter `.withOptionalLayers(true)` après `.consideringOnlyDependenciesInLayers()`).
+
+- `layers_are_respected` échouait tant qu'une couche déclarée (Mcp, Listener, Infra…) n'avait aucune classe, alors que
+  `scaffold.md` demande de ne pas les créer d'avance. Ajout de `.withOptionalLayers(true)` : les dépendances autorisées
+  ne changent pas. Constaté sur 100T avec ArchUnit 1.5.1.
+
 ## v4.14.0 — Architecture `couche-ddd` (en couches + DDD pragmatique, couche puis module)
 Mettre à jour le plugin. Projets existants : rien à faire (`couche` et `hexagonal` sont inchangées).
 
