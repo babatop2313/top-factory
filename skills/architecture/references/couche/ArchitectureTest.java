@@ -20,6 +20,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule layers_are_respected = layeredArchitecture()
         .consideringOnlyDependenciesInLayers()
+        .withOptionalLayers(true)   // Mcp, Listener, Infra… n'existent qu'avec leur première classe
         .layer("Controller").definedBy("..controller..")
         .layer("Mcp").definedBy("..mcp..")
         .layer("Listener").definedBy("..listener..")
