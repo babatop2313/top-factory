@@ -11,7 +11,7 @@
 | `.claude-plugin/plugin.json` | Manifeste du plugin : nom `top-factory`, **version du kit** (source unique) |
 | `.claude-plugin/marketplace.json` | Marketplace `top` (`source: "./"`) |
 | `agents/`, `commands/` | Sous-agents et commandes du kit (`commands/init.md` : mode plugin seulement, non copiée en mode copie) |
-| `skills/architecture/references/` | Une référence par architecture (`couche`, `hexagonal`) + `_template` |
+| `skills/architecture/references/` | Une référence par architecture (`couche`, `couche-ddd`, `hexagonal`) + `_template` |
 | `skills/conventions/` | Socle (dont `socle/tests/` : tests modèles des secrets), profils (`top`), options, modèles de CI (`references/ci/`, utilisés par `/add-ci`) |
 | `skills/backlog/` | Import du backlog (`/backlog`) : format de `docs/backlog/backlog.json`, lecteur `scripts/read-backlog.mjs` (Node seul, **aucune dépendance npm** : `check-references.sh` le vérifie) ; fichiers d'essai dans `tools/fixtures/backlog/` |
 | `skills/angular-conventions/` | Socle frontend et `references/rules.conf` (règles du hook `guard-frontend`) ; options `front-*` dans `skills/conventions/` |

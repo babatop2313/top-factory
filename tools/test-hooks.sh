@@ -85,6 +85,28 @@ chk 2 "entity → dto" guard-architecture.sh "$(jp "$J/catalog/entity/B.java")"
 mk "$J/catalog/repository/R.java" $'import org.springframework.data.jpa.repository.JpaRepository;\nimport com.example.library.catalog.entity.Book;'
 chk 0 "repository → Spring Data + entity" guard-architecture.sh "$(jp "$J/catalog/repository/R.java")"
 
+echo "== guard-architecture : couche-ddd (couche puis module)"
+setarch couche-ddd
+mk "$J/controller/catalog/BookController.java" 'import com.example.library.repository.catalog.BookRepository;'
+chk 2 "controller → repository" guard-architecture.sh "$(jp "$J/controller/catalog/BookController.java")"
+mk "$J/controller/catalog/C2.java" 'import com.example.library.domain.catalog.Book;'
+chk 2 "controller → domaine" guard-architecture.sh "$(jp "$J/controller/catalog/C2.java")"
+mk "$J/controller/catalog/C3.java" $'import org.springframework.data.domain.Pageable;\nimport com.example.library.service.catalog.BookService;\nimport com.example.library.dto.catalog.BookResponse;'
+chk 0 "controller → Pageable (Spring) + service + dto" guard-architecture.sh "$(jp "$J/controller/catalog/C3.java")"
+mk "$J/service/catalog/BookService.java" 'import org.springframework.http.ResponseEntity;'
+chk 2 "service → ResponseEntity" guard-architecture.sh "$(jp "$J/service/catalog/BookService.java")"
+mk "$J/service/loan/LoanService.java" $'import com.example.library.service.catalog.CatalogApi;\nimport com.example.library.repository.loan.LoanRepository;'
+chk 0 "service → Api d'un autre module + repository" guard-architecture.sh "$(jp "$J/service/loan/LoanService.java")"
+mk "$J/domain/catalog/Book.java" 'import lombok.Setter;'
+chk 2 "domaine + @Setter" guard-architecture.sh "$(jp "$J/domain/catalog/Book.java")"
+mk "$J/domain/catalog/B2.java" 'import com.example.library.dto.catalog.BookResponse;'
+chk 2 "domaine → dto" guard-architecture.sh "$(jp "$J/domain/catalog/B2.java")"
+mk "$J/domain/catalog/B3.java" $'import jakarta.persistence.Entity;\nimport com.example.library.common.BusinessException;'
+chk 0 "domaine → JPA + common" guard-architecture.sh "$(jp "$J/domain/catalog/B3.java")"
+mk "$J/dto/catalog/D.java" 'import com.example.library.domain.catalog.Book;'
+chk 2 "dto → domaine" guard-architecture.sh "$(jp "$J/dto/catalog/D.java")"
+rm -rf "$J/controller" "$J/service" "$J/domain" "$J/dto"
+
 echo "== guard-architecture : intégrations (hexagonal)"
 setarch hexagonal
 setstack '"postgresql", "redis", "kafka", "mail"'
