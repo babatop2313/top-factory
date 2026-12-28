@@ -80,6 +80,25 @@
   `spec-writer` et `architect` avant d'écrire ; complété par l'orchestrateur après chaque validation (une ligne par
   décision : `D-<n> — <décision> — <raison> (<feature>, <date>)`), fichier créé s'il n'existe pas. Une décision ne
   change qu'avec l'accord de l'humain, et la ligne garde la trace de l'ancienne.
+- **Mode jalon** (`/jalon`) : l'humain n'est pas là ; plusieurs stories s'enchaînent sur une branche `jalon/<nom>`.
+  - **Sur la branche, tout est réversible** : les arrêts de validation intermédiaires (spec, plan, ordre du code,
+    remarques `décision` du verdict) ne s'arrêtent pas. L'option recommandée est appliquée et tracée comme **décision
+    par défaut** : mention `(par défaut — jalon <nom>)` dans la spec, statut `par défaut, à valider (jalon <nom>)` dans
+    `docs/decisions.md`, ligne dans `docs/jalons/<nom>.md`. Une décision déjà validée du registre prime toujours sur une
+    recommandation ; une contradiction entre deux sources validées se tranche en faveur de `docs/decisions.md` et se
+    note dans « Points à revoir ».
+  - **Blocage** (seuls cas où le travail d'une story s'arrête) : action irréversible ou hors de la branche (base
+    partagée, push ailleurs que sur `jalon/<nom>`, suppression hors du dépôt, fusion) ; secret, accès ou information
+    externe qui manque ; modification de `.claude/stack.json` ou de `.claude/factory.json` ; tests encore rouges ou
+    remarque BLOQUANT encore ouverte après 2 boucles de correction ; écran sans design validé. Le blocage est écrit dans
+    le journal, ce qui est sain est commité et poussé, et le jalon continue avec les stories qui n'en dépendent pas.
+  - **Garde-fous inchangés** : règles non négociables, hooks (architecture, secrets, branches protégées, push forcé),
+    commit sûr fichier par fichier, aucune fusion. La branche `jalon/<nom>` est poussée après chaque story (sauvegarde,
+    revue possible à distance) ; à la fin, PR **en brouillon** et arrêt : jamais d'autre jalon sans l'accord de l'humain.
+  - **Avant de partir** (côté humain, rappelé par `/jalon`) : accès Git qui pousse sans mot de passe depuis la session
+    (`gh auth setup-git` ou clé SSH dans le trousseau) ; Claude lancé en mode d'approbation automatique
+    (`claude --permission-mode auto`) ; machine éveillée et sur secteur (`caffeinate -is claude …` sous macOS) ; suivi à
+    distance possible avec `--remote-control`.
 - **Features en parallèle** : une feature par **worktree Git** (dossier voisin, `/feature --story <id> --worktree`) et
   une session Claude par dossier ; jamais deux features dans le même dossier. Seulement des stories **prêtes** et de
   **modules différents** (ordre recommandé du backlog, skill `backlog`) ; **deux à la fois au plus** (la limite d'usage
