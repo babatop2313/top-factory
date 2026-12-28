@@ -1,5 +1,23 @@
 # Changelog
 
+## v4.15.0 — Mode jalon : plusieurs stories en autonomie, revue à la fin
+Mettre à jour le plugin, puis `/top-factory:init` dans chaque projet (réécrit `.claude/settings.json`).
+
+Retour de 100T : le travail s'arrêtait dès que l'humain n'était pas disponible, alors que la plupart des arrêts se
+concluaient par « d'accord avec la recommandation ».
+- **`/jalon <nom> <story>…`** : enchaîne jusqu'à quatre stories sur une branche `jalon/<nom>` avec la procédure de
+  `/feature`. Un seul arrêt au départ (présentation du jalon), puis plus aucun jusqu'à la fin : les décisions requises
+  sont appliquées **par défaut** (option recommandée) et tracées dans la spec, `docs/decisions.md`
+  (`par défaut, à valider`) et le journal `docs/jalons/<nom>.md`. Branche poussée après chaque story ; à la fin,
+  PR **en brouillon** et arrêt. `--resume <nom>` reprend après une interruption.
+- **Règle « Mode jalon »** : cas de blocage limités (irréversible ou hors branche, secret manquant, `stack.json` ou
+  `factory.json`, tests rouges après 2 boucles, écran sans design validé) ; le jalon continue avec les stories qui ne
+  dépendent pas d'une story bloquée ; garde-fous et hooks inchangés ; rappel des réglages côté humain (accès Git,
+  `--permission-mode auto`, machine éveillée, `--remote-control`).
+- **Permissions** (`templates/settings.json`) : `git push` n'est plus en `ask` ; le push d'une branche `feature/*` ou
+  `jalon/*` et `gh pr create --draft` sont autorisés. Les autres push suivent le mode d'approbation de la session ;
+  push sur `main`, `master`, `develop` et push forcé restent bloqués par le hook `guard-bash`, la fusion reste humaine.
+
 ## v4.14.1 — Couches vides tolérées dans `ArchitectureTest` (`couche`, `couche-ddd`)
 Mettre à jour le plugin. Projets en `couche` ou `couche-ddd` : `/top-factory:update-architecture-test`
 (ou ajouter `.withOptionalLayers(true)` après `.consideringOnlyDependenciesInLayers()`).

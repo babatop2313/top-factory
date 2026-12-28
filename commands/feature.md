@@ -189,3 +189,5 @@ arrêt de plus (point de départ, story, design) doit avoir une raison concrète
 (règle « Attendre l'humain ») : c'est elle qui me prévient et qui affiche le panneau de réponse du tableau de bord.
 
 Ne pousse rien et n'ouvre pas de PR/MR sans mon accord.
+Appelée par `/jalon`, cette procédure suit la règle « Mode jalon » : branche `jalon/<nom>`, décisions par défaut
+au lieu des arrêts intermédiaires, branche poussée après chaque story.

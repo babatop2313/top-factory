@@ -29,10 +29,14 @@
       "Bash(jps:*)",
       "Bash(npx --yes impeccable detect:*)",
       "Bash(npx impeccable detect:*)",
-      "Bash(impeccable detect:*)"
+      "Bash(impeccable detect:*)",
+      "Bash(git push -u origin feature/:*)",
+      "Bash(git push origin feature/:*)",
+      "Bash(git push -u origin jalon/:*)",
+      "Bash(git push origin jalon/:*)",
+      "Bash(gh pr create --draft:*)"
     ],
     "ask": [
-      "Bash(git push:*)",
       "Bash(docker:*)",
       "mcp__github__create_issue",
       "mcp__github__create_pull_request",

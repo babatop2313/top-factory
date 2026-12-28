@@ -32,6 +32,8 @@ Depuis la v4, le kit est un **plugin Claude Code** (`top-factory`), distribué p
    ├─► test-writer   → tests par couche, selon la référence + ArchUnit      │ jusqu'à sa revue et son commit
    └─► reviewer      → revue : grille de la référence, puis sécurité, perf, tests (lecture seule) ┘
  /feature --resume <slug> --front   → reprend la partie restante (spec, plan et contrat réutilisés)
+ /jalon <nom> <story> <story>…      → plusieurs stories en autonomie sur jalon/<nom>, décisions par défaut tracées,
+                                      branche poussée après chaque story, arrêt sur une PR en brouillon
           │
           ▼
  Garde-fous
@@ -70,7 +72,7 @@ Pour en ajouter une (clean, monolithe modulaire…) : voir « Ajouter une archit
 | `.claude-plugin/plugin.json` | Manifeste du plugin `top-factory` (nom, **version**) |
 | `.claude-plugin/marketplace.json` | Marketplace `top` : ce dépôt distribue le plugin |
 | `agents/` | 6 sous-agents génériques |
-| `commands/` | `/init` (mode plugin), `/init-architecture`, `/update-architecture-test`, `/feature`, `/dashboard`, `/add-frontend`, `/add-integration`, `/add-mcp-server`, `/add-ci`, `/architecture`, `/backlog`, `/integrate`, `/design-project`, `/design-system`, `/design-screen`, `/design-improve`, `/design-link`, `/fix-bug`, `/review-mr` |
+| `commands/` | `/init` (mode plugin), `/init-architecture`, `/update-architecture-test`, `/feature`, `/jalon`, `/dashboard`, `/add-frontend`, `/add-integration`, `/add-mcp-server`, `/add-ci`, `/architecture`, `/backlog`, `/integrate`, `/design-project`, `/design-system`, `/design-screen`, `/design-improve`, `/design-link`, `/fix-bug`, `/review-mr` |
 | `skills/architecture/` | Aiguilleur + `references/couche`, `references/couche-ddd`, `references/hexagonal`, `references/_template` |
 | `skills/conventions/` | Socle non négociable, profil `top`, options (mapping, lombok, errors, ids ; front-ui, front-forms) |
 | `skills/integrations/` | Une référence par technologie (postgresql, redis, mail, stockage-objet, rabbitmq, kafka) + vocabulaire des rôles |
