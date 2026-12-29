@@ -183,6 +183,29 @@ chk 2 "lecture d'un .env.* inconnu refusée" guard-files.sh "$(jr "$T/.env.recet
 chk 0 "lecture de .env.example autorisée (noms sans valeur)" guard-files.sh "$(jr "$T/.env.example")"
 chk 0 "lecture de factory.json autorisée" guard-files.sh "$(jr "$T/.claude/factory.json")"
 chk 0 "écriture de .env.example autorisée" guard-files.sh "$(jp "$T/.env.example")"
+
+echo "== guard-files : zones de /jalon --zone"
+Z="$T/zone-repo"; mkdir -p "$Z/.claude"; printf '{ "architecture": "couche", "backend": "backend", "frontend": "frontend" }' > "$Z/.claude/factory.json"
+git -C "$Z" init -q 2>/dev/null
+zt() { CLAUDE_PROJECT_DIR="$Z" chk "$@"; }
+zt 0 "sans zone : frontend modifiable" guard-files.sh "$(jp "$Z/frontend/src/app/a.ts")"
+echo back > "$Z/.git/top-factory-zone"
+zt 0 "zone back : backend modifiable" guard-files.sh "$(jp "$Z/backend/src/main/java/A.java")"
+zt 0 "zone back : spec et registre modifiables" guard-files.sh "$(jp "$Z/docs/decisions.md")"
+zt 2 "zone back : frontend refusé" guard-files.sh "$(jp "$Z/frontend/src/app/a.ts")"
+zt 2 "zone back : docs/design refusé" guard-files.sh "$(jp "$Z/docs/design/design.json")"
+echo front > "$Z/.git/top-factory-zone"
+zt 0 "zone front : frontend modifiable" guard-files.sh "$(jp "$Z/frontend/src/app/a.ts")"
+zt 0 "zone front : journal du jalon modifiable" guard-files.sh "$(jp "$Z/docs/jalons/x.md")"
+zt 2 "zone front : backend refusé" guard-files.sh "$(jp "$Z/backend/src/main/java/A.java")"
+zt 2 "zone front : fichier racine refusé" guard-files.sh "$(jp "$Z/pom.xml")"
+zt 2 "zone front : docs/design refusé" guard-files.sh "$(jp "$Z/docs/design/screens/a.md")"
+printf 'design\r\n' > "$Z/.git/top-factory-zone"
+zt 0 "zone design (fichier façon Windows) : docs/design modifiable" guard-files.sh "$(jp "$Z/docs/design/mockups/a.html")"
+zt 2 "zone design : spec refusée" guard-files.sh "$(jp "$Z/docs/specs/a.md")"
+echo autre > "$Z/.git/top-factory-zone"
+zt 2 "zone inconnue : écriture refusée" guard-files.sh "$(jp "$Z/docs/specs/a.md")"
+rm -rf "$Z"
 chk 2 "édition de factory.json (chemin Windows)" guard-files.sh '{"tool_input":{"file_path":"C:\\Users\\btop\\proj\\.claude\\factory.json"}}'
 chk 2 "fichier .pem" guard-files.sh '{"tool_input":{"file_path":"C:\\Users\\btop\\proj\\cert\\a.pem"}}'
 chk 2 "fichier .env" guard-files.sh "$(jp "$T/.env")"

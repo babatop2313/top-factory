@@ -95,6 +95,11 @@
   - **Garde-fous inchangés** : règles non négociables, hooks (architecture, secrets, branches protégées, push forcé),
     commit sûr fichier par fichier, aucune fusion. La branche `jalon/<nom>` est poussée après chaque story (sauvegarde,
     revue possible à distance) ; à la fin, PR **en brouillon** et arrêt : jamais d'autre jalon sans l'accord de l'humain.
+  - **Sessions en parallèle** : un jalon par dossier de travail (`/jalon --worktree`), avec une **zone**
+    (`--zone back|front|design`) que le hook `guard-files` fait respecter ; un besoin hors zone va dans « Points à
+    revoir ». Chaque jalon réserve sa **plage de 50 numéros de décision** au départ : aucune collision ni
+    renumérotation à la fusion. Une session de design hors jalon ne modifie que `docs/design/` et n'ajoute aucune
+    décision au registre.
   - **Avant de partir** (côté humain, rappelé par `/jalon`) : accès Git qui pousse sans mot de passe depuis la session
     (`gh auth setup-git` ou clé SSH dans le trousseau) ; Claude lancé en mode d'approbation automatique
     (`claude --permission-mode auto`) ; machine éveillée et sur secteur (`caffeinate -is claude …` sous macOS) ; suivi à
