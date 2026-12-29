@@ -34,6 +34,8 @@ Depuis la v4, le kit est un **plugin Claude Code** (`top-factory`), distribué p
  /feature --resume <slug> --front   → reprend la partie restante (spec, plan et contrat réutilisés)
  /jalon <nom> <story> <story>…      → plusieurs stories en autonomie sur jalon/<nom>, décisions par défaut tracées,
                                       branche poussée après chaque story, arrêt sur une PR en brouillon
+ /jalon … --zone back --worktree    → même chose dans un dossier de travail séparé, limité au backend
+                                      (zones back, front, design : plusieurs jalons en parallèle sans conflit)
           │
           ▼
  Garde-fous

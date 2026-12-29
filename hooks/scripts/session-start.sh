@@ -81,6 +81,11 @@ else
 fi
 echo "Quand tu délègues à un agent, donne-lui <kit>, <backend>, <frontend> et la référence active : il ne reçoit pas ce message."
 echo "Branche d'intégration : $base (les branches feature/* partent de $base à jour)."
+zgd="$(cd "$root" 2>/dev/null && git rev-parse --git-dir 2>/dev/null)"; zgd="${zgd%$'\r'}"
+case "$zgd" in ''|/*|[A-Za-z]:*) ;; *) zgd="$root/$zgd" ;; esac
+if [ -n "$zgd" ] && [ -f "$zgd/top-factory-zone" ]; then
+  echo "Zone de cette session : $(tr -d '\r\n ' < "$zgd/top-factory-zone") (/jalon --zone) : le hook guard-files refuse toute modification hors de cette zone."
+fi
 echo "Avant toute tâche backend, charge le skill « architecture » et lis en entier :"
 echo "  $(kit_path "skills/architecture/references/$arch/REFERENCE.md")"
 echo "N'utilise aucune autre référence d'architecture. Ne modifie jamais .claude/factory.json (le lire avec Read est autorisé)."

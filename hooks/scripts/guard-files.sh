@@ -40,4 +40,37 @@ if [[ "$file" == */db/migration/*.sql && -f "$file" ]]; then
   exit 2
 fi
 
+# Zone de la session (/jalon --zone) : fichier top-factory-zone dans le répertoire Git de CE dossier de travail
+# (chaque worktree a le sien, jamais commité). back : ni le frontend ni docs/design/ ; front : seulement le frontend
+# et docs/ (hors docs/design/) ; design : seulement docs/design/.
+root="$(project_root)"
+gd="$(cd "$root" 2>/dev/null && git rev-parse --git-dir 2>/dev/null)"; gd="${gd%$'\r'}"
+if [ -n "$gd" ]; then
+  case "$gd" in /*|[A-Za-z]:*) ;; *) gd="$root/$gd" ;; esac
+  zf="$gd/top-factory-zone"
+  if [ -f "$zf" ]; then
+    zone="$(tr -d '\r\n ' < "$zf")"
+    rel="$file"
+    case "$file" in "$root"/*) rel="${file#"$root"/}" ;; /*|[A-Za-z]:*) rel="" ;; esac
+    if [ -n "$rel" ]; then
+      fe="$(frontend_rel)"; be="$(backend_rel)"
+      under() { [ -n "$1" ] && [ "$1" != "." ] && case "$rel" in "$1"/*) return 0 ;; esac; return 1; }
+      out=""
+      case "$zone" in
+        back)   { under "$fe" || under "docs/design"; } && out="le frontend et docs/design/ appartiennent aux zones front et design" ;;
+        front)  if under "docs/design"; then out="docs/design/ appartient à la zone design"
+                elif ! under "$fe" && ! under "docs"; then out="la zone front ne modifie que $fe/ et docs/ (hors docs/design/)"; fi ;;
+        design) under "docs/design" || out="la zone design ne modifie que docs/design/" ;;
+        *)      out="zone « $zone » inconnue dans $zf (back, front ou design attendu)" ;;
+      esac
+      if [ -n "$out" ]; then
+        echo "Zone $zone : $rel est hors de la zone de cette session ($out)." >&2
+        echo "Note le besoin dans « Points à revoir » du journal du jalon : il sera traité côté concerné." >&2
+        echo "Retirer la zone (décision humaine) : supprimer $zf." >&2
+        exit 2
+      fi
+    fi
+  fi
+fi
+
 exit 0

@@ -1,5 +1,21 @@
 # Changelog
 
+## v4.16.0 — Jalons en parallèle : dossier de travail, zone et plage de décisions
+Mettre à jour le plugin. Rien à faire dans les projets.
+
+Retour de 100T : faire tourner un jalon backend, les designs et un jalon frontend en même temps demandait des
+commandes Git à la main, et les numéros de décision se chevauchaient (renumérotation à la fusion du jalon clinique).
+On garde **une seule** branche d'intégration ; c'est la session qui est cloisonnée, pas la branche.
+- **`/jalon --worktree`** : crée le dossier de travail voisin et sa branche `jalon/<nom>`, puis donne les deux commandes
+  pour y lancer le jalon.
+- **`/jalon --zone back|front|design`** : `back` ne touche ni au frontend ni à `docs/design/` ; `front` ne touche qu'au
+  frontend et à `docs/` hors `docs/design/` ; `design` qu'à `docs/design/`. Le hook `guard-files` refuse toute
+  écriture (Write, Edit) hors zone ; la zone est un fichier du répertoire Git du dossier de travail, jamais commité, et
+  `session-start` l'annonce. Un besoin hors zone va dans « Points à revoir ».
+- **Plage de décisions** : chaque jalon réserve au départ un bloc de 50 numéros, après les décisions de la branche
+  d'intégration et les plages des autres jalons ouverts (ligne « Décisions réservées » de leur journal).
+- Limite : la zone s'applique aux outils d'écriture de fichiers ; une écriture par une commande shell n'est pas filtrée.
+
 ## v4.15.3 — Backlog : parties sur plusieurs lignes
 Mettre à jour le plugin. Rien à faire dans les projets.
 
