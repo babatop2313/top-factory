@@ -44,7 +44,9 @@ if (existsSync(specDir)) {
     if (!m) continue;
     const txt = readFileSync(join(specDir, f), 'utf8');
     const sec = (txt.split(/^##\s+Avancement\s*$/m)[1] || '').split(/^##\s/m)[0];
-    const parts = [...sec.matchAll(/^\|\s*(Backend|Frontend)\s*\|\s*([^|]*)\|/gim)].map(x => x[2].trim().toLowerCase());
+    // Une partie peut tenir sur plusieurs lignes (« Backend 02a », « Frontend `auth-login` », « Backend, version … ») :
+    // toutes doivent être finies.
+    const parts = [...sec.matchAll(/^\|\s*(Backend|Frontend)\b[^|]*\|\s*([^|]*)\|/gim)].map(x => x[2].trim().toLowerCase());
     // Partie finie : « terminé — <date> » (vocabulaire de /feature), mais aussi « livré », « fusionné », ou partie
     // sans objet (« hors périmètre », « non prévu », « — ») ; accents et majuscules ignorés.
     const finished = v => /^(termin|livr|fusionn|hors perim|non prevu|sans objet|n\/a|[-—–]+$)/

@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.15.3 — Backlog : parties sur plusieurs lignes
+Mettre à jour le plugin. Rien à faire dans les projets.
+
+- `next-stories.mjs` ne lisait que les lignes « Backend » et « Frontend » exactes de l'Avancement. Sur 100T, les plans de
+  CLI-01 et CLI-02 découpent une partie en plusieurs lignes (« Backend 02a », « Frontend `auth-login` », « Backend,
+  version couche-ddd ») : aucune n'était lue, les deux stories restaient « en cours » et bloquaient CLI-19 et CLI-22.
+  Toute ligne qui commence par Backend ou Frontend compte maintenant, et toutes doivent être finies.
+
 ## v4.15.2 — Le relecteur peut toujours lire le diff Git
 Mettre à jour le plugin, puis `/top-factory:init` dans chaque projet (réécrit `.claude/settings.json`).
 
