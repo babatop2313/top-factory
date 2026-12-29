@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.15.2 — Le relecteur peut toujours lire le diff Git
+Mettre à jour le plugin, puis `/top-factory:init` dans chaque projet (réécrit `.claude/settings.json`).
+
+- Sur 100T (jalon cœur-métier), l'approbation automatique a refusé la commande Git du `reviewer` : il a relu les fichiers
+  sans pouvoir comparer les tests modifiés à leur version d'avant. Le `reviewer` utilise désormais les commandes Git sous
+  leur forme simple (sans `-C`, `--no-pager`, tube ni redirection) et compare toujours un test existant modifié à sa
+  version d'avant.
+- Permissions : `git show`, `git merge-base` et les formes `git --no-pager diff|log|show` autorisées (lecture seule).
+
 ## v4.15.1 — Backlog : une story fusionnée n'est plus vue comme « bloquante »
 Mettre à jour le plugin. Rien à faire dans les projets.
 
