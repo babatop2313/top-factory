@@ -829,7 +829,7 @@ const ICONS = {"chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "layout-grid": "
       const part = /^back/i.test(c[0]) ? 'back' : /^front/i.test(c[0]) ? 'front' : null;
       if (!part) return;
       const t = c[1].toLowerCase();
-      res.parts[part] = /termin/.test(t) ? 'done' : /en cours/.test(t) ? 'active' : 'todo';
+      res.parts[part] = /termin|livr|fusionn/.test(t) ? 'done' : /en cours/.test(t) ? 'active' : 'todo';
     });
     return res;
   }

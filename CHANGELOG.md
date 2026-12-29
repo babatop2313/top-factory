@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.15.1 — Backlog : une story fusionnée n'est plus vue comme « bloquante »
+Mettre à jour le plugin. Rien à faire dans les projets.
+
+- `next-stories.mjs` (ordre recommandé, `/backlog`) ne reconnaissait une partie finie que si son état dans la section
+  « Avancement » du plan commençait par `terminé`. Sur 100T, des plans fusionnés écrits « livré » ou « fusionné »
+  laissaient CLI-01 et CLI-02 « en cours », et presque tout le backlog paraissait bloqué. Sont maintenant finis :
+  `terminé`, `livré`, `fusionné`, et les parties sans objet (`hors périmètre`, `non prévu`, `sans objet`, `—`), accents
+  et majuscules ignorés. Même tolérance dans le tableau de bord. `/feature` continue d'écrire `terminé — <date>`.
+
 ## v4.15.0 — Mode jalon : plusieurs stories en autonomie, revue à la fin
 Mettre à jour le plugin, puis `/top-factory:init` dans chaque projet (réécrit `.claude/settings.json`).
 

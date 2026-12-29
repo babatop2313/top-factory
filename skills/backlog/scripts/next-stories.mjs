@@ -45,7 +45,11 @@ if (existsSync(specDir)) {
     const txt = readFileSync(join(specDir, f), 'utf8');
     const sec = (txt.split(/^##\s+Avancement\s*$/m)[1] || '').split(/^##\s/m)[0];
     const parts = [...sec.matchAll(/^\|\s*(Backend|Frontend)\s*\|\s*([^|]*)\|/gim)].map(x => x[2].trim().toLowerCase());
-    plans[m[1].toLowerCase()] = parts.length ? parts.every(v => v.startsWith('terminé')) : false;
+    // Partie finie : « terminé — <date> » (vocabulaire de /feature), mais aussi « livré », « fusionné », ou partie
+    // sans objet (« hors périmètre », « non prévu », « — ») ; accents et majuscules ignorés.
+    const finished = v => /^(termin|livr|fusionn|hors perim|non prevu|sans objet|n\/a|[-—–]+$)/
+      .test(v.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    plans[m[1].toLowerCase()] = parts.length ? parts.every(finished) : false;
   }
 }
 const branches = (git(['for-each-ref', '--format=%(refname:short)', 'refs/heads/feature', 'refs/remotes/origin/feature']) || '')
